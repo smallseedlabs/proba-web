@@ -154,7 +154,7 @@ export function MagicPromptCanvas({
     setSubmitting(true);
     const ok = await createGoal({
       title: `Brand Growth — ${host}`,
-      dailyBudget: effectiveBudget,
+      totalBudget: effectiveBudget,
       currency,
       landingPageUrl: parsed.url,
     });

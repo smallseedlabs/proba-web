@@ -111,7 +111,7 @@ test.describe('Workspace', () => {
     await dialog.getByRole('button', { name: 'Create goal' }).click();
     await expect(dialog.getByText('Describe what you want to achieve.')).toBeVisible();
     await dialog.getByLabel('Goal').fill('Test demand for the Harbor canvas tote in Germany');
-    await dialog.getByLabel('Daily budget cap').fill('120');
+    await dialog.getByLabel('Total budget').fill('120');
     const landing = dialog.getByLabel('Landing page URL');
     await expect(landing).toHaveValue('');
     await expect(dialog).not.toContainText(/smallseedlabs\.com/i);

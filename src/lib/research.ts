@@ -68,6 +68,8 @@ export type CreateGoalInput = {
   title: string;
   description?: string;
   dailyBudget?: number;
+  /** Operator-entered lifetime TOTAL for the goal (preferred). */
+  totalBudget?: number;
   currency: string;
   /** Operator-entered. Empty/omitted is valid; do not default it. */
   landingPageUrl?: string;
@@ -82,7 +84,12 @@ export type CreateGoalPayloadResult = { ok: true; payload: CreateGoalPayload } |
 export function buildCreateGoalPayload(input: CreateGoalInput): CreateGoalPayloadResult {
   const payload: CreateGoalPayload = { title: input.title };
   if (input.description) payload.description = input.description;
-  if (input.dailyBudget) payload.budget = { daily: input.dailyBudget, currency: input.currency };
+  const total = input.totalBudget ?? input.dailyBudget;
+  if (total) {
+    const days = 7;
+    const daily = Math.floor((total / days) * 100) / 100;
+    payload.budget = { daily, total, currency: input.currency };
+  }
 
   const raw = input.landingPageUrl;
   if (raw === undefined || raw === '') {
