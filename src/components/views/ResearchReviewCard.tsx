@@ -36,11 +36,14 @@ export function ResearchReviewCard({
   ask,
   event,
   disabled,
+  resolved,
   onAction,
 }: {
   ask: AskPayload;
   event: IncomingEvent;
   disabled?: boolean;
+  /** Answered/expired: no decision buttons. */
+  resolved?: boolean;
   onAction: (request: ActionRequest) => void;
 }) {
   const research = displayedResearch(ask);
@@ -221,6 +224,7 @@ export function ResearchReviewCard({
           </form>
         )}
       </CardBody>
+      {!resolved && (
       <CardFooter className="flex flex-wrap gap-2">
         {editing ? (
           <>
@@ -262,6 +266,7 @@ export function ResearchReviewCard({
           </>
         )}
       </CardFooter>
+      )}
     </Card>
   );
 }

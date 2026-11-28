@@ -479,6 +479,18 @@ export function LaunchPreviewCard({
                 {formatCurrency(budgetValue, budgetCurrency)} / day
               </dd>
             </div>
+            {typeof uiProps.lifetimeBudget === 'number' && (
+              <div>
+                <dt className="text-caption text-slate-500">Lifetime Cap</dt>
+                <dd className="font-mono text-body font-bold tabular-nums text-[#0B0D12]">
+                  {formatCurrency(uiProps.lifetimeBudget, budgetCurrency)}
+                  {typeof uiProps.endDate === 'string' ? ` · ends ${new Date(uiProps.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                </dd>
+              </div>
+            )}
+            {uiProps.createsPaused === true && (
+              <p className="text-caption text-slate-600">Created paused on the platform: nothing delivers or spends until you activate it.</p>
+            )}
             {destination && (
               <div>
                 <dt className="text-caption text-slate-500">Destination URL</dt>

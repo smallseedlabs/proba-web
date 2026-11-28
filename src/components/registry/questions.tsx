@@ -5,8 +5,10 @@ import { Card, CardBody, CardFooter } from '../ui/card';
 import { FieldError, FieldHint, Input, Label, NativeSelect, Textarea } from '../ui/field';
 import { cn } from '../../lib/utils/cn';
 import type { ComponentRendererProps } from './types';
+import { useCardResolved } from './resolved';
 
 function SubmitRow({ disabled, label = 'Submit answer', pending }: { disabled?: boolean; label?: string; pending?: boolean }) {
+  if (useCardResolved()) return null;
   return (
     <CardFooter>
       <Button type="submit" disabled={disabled} loading={pending}>

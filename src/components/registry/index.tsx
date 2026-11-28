@@ -9,6 +9,7 @@ import { FormComponent, NumberInputComponent, QuestionChoiceComponent, QuestionT
 import { SpendBarComponent } from './spend-bar';
 import { DataTableComponent } from './table';
 import type { ComponentRendererProps } from './types';
+import { ResolvedContext } from './resolved';
 
 type Renderer = (props: ComponentRendererProps) => JSX.Element | null;
 
@@ -67,7 +68,9 @@ export function ComponentRenderer(props: ComponentRendererProps) {
   if (!Renderer) return fallback;
   return (
     <RenderBoundary fallback={fallback}>
-      <Renderer {...props} />
+      <ResolvedContext.Provider value={Boolean(props.resolved)}>
+        <Renderer {...props} />
+      </ResolvedContext.Provider>
     </RenderBoundary>
   );
 }

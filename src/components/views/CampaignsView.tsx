@@ -15,6 +15,24 @@ import { EmptyState, Skeleton } from '../ui/feedback';
 import { AnalyticsCharts } from './AnalyticsCharts';
 import { GoalStatusPanel } from './GoalStatusPanel';
 import { Page, PageHeader } from './common';
+import { Badge } from '../ui/badge';
+import { platformStatusLabels } from './platform-status-model';
+
+/** Proba's goal state and, separately, what each ad platform reports for its campaign. */
+function StatusRow({ goalStatusValue, platform }: { goalStatusValue?: string; platform: HubGoalStatus | null }) {
+  const labels = platformStatusLabels(platform);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span className="text-caption text-muted-foreground">Goal</span>
+      <GoalStatusBadge status={goalStatusValue} />
+      {labels.map((l) => (
+        <Badge key={l.key} tone={l.tone}>
+          {l.text}
+        </Badge>
+      ))}
+    </span>
+  );
+}
 
 function kpis(goal: GoalView): Array<{ label: string; value: string }> {
   const m = goal.metrics;
@@ -42,6 +60,19 @@ function kpis(goal: GoalView): Array<{ label: string; value: string }> {
 
 function CampaignCard({ goal }: { goal: GoalView }) {
   const m = goal.metrics;
+  const actionsClient = useActionsClient();
+  const [platform, setPlatform] = useState<HubGoalStatus | null>(null);
+  useEffect(() => {
+    if (!actionsClient) return;
+    const controller = new AbortController();
+    actionsClient
+      .getGoalStatus(goal.goalId, controller.signal)
+      .then((s) => {
+        if (!controller.signal.aborted) setPlatform(s);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [actionsClient, goal.goalId]);
   return (
     <li>
       <a
@@ -53,7 +84,7 @@ function CampaignCard({ goal }: { goal: GoalView }) {
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden="true" />
         </div>
         <div className="mt-2">
-          <GoalStatusBadge status={goal.status} />
+          <StatusRow goalStatusValue={goal.status} platform={platform} />
         </div>
         {m && (
           <dl className="mt-4 grid grid-cols-3 gap-3">
@@ -188,7 +219,7 @@ export function CampaignsView({ selectedId }: { selectedId?: string }) {
         All campaigns
       </a>
       <PageHeader
-        eyebrow={<GoalStatusBadge status={goal.status} />}
+        eyebrow={<StatusRow goalStatusValue={goal.status} platform={goalStatus} />}
         title={goal.title}
         description="Performance across every channel, reported by Proba and checked against your spend cap."
         actions={

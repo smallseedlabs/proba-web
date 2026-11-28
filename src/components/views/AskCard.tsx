@@ -68,12 +68,13 @@ export function AskCard({ event, context, showTime = true }: { event: IncomingEv
       </div>
       {ask.askType === 'clarify' && ask.description && <p className="text-body text-muted-foreground">{ask.description}</p>}
       {isResearch ? (
-        <ResearchReviewCard ask={ask} event={event} disabled={disabled} onAction={(request) => respond(event, request)} />
+        <ResearchReviewCard ask={ask} event={event} disabled={disabled} resolved={isResolved} onAction={(request) => respond(event, request)} />
       ) : ui ? (
         <ComponentRenderer
           ui={ui as never}
           fallbackText={event.fallbackText ?? ask.title}
           disabled={disabled}
+          resolved={isResolved}
           onAction={(request) => respond(event, request)}
         />
       ) : (
@@ -81,6 +82,7 @@ export function AskCard({ event, context, showTime = true }: { event: IncomingEv
           ui={{ component: 'approval_card', version: '1.0.0', props: { title: ask.title, description: ask.description, risk: ask.risk } }}
           fallbackText={event.fallbackText ?? ask.title}
           disabled={disabled}
+          resolved={isResolved}
           onAction={(request) => respond(event, request)}
         />
       )}

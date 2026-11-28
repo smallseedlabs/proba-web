@@ -73,3 +73,21 @@ describe('AskCard closed by the Hub', () => {
     expect(within(card).queryByText('Awaiting your decision')).toBeNull();
   });
 });
+
+describe('AskCard answered', () => {
+  it('an answered card shows its outcome and no decision buttons', () => {
+    const resolved: IncomingEvent = {
+      kind: 'event', seq: 3, at: '2026-10-26T10:02:00Z', type: 'ask_resolved', threadId: 't1',
+      payload: { askId: 'a1', resolution: 'answered' },
+    };
+    renderAsk([goal, ask, resolved]);
+    const card = screen.getByRole('region', { name: /Approval required/ });
+    expect(within(card).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('an open card still has its decision buttons', () => {
+    renderAsk([goal, ask]);
+    const card = screen.getByRole('region', { name: /Approval required/ });
+    expect(within(card).queryAllByRole('button').length).toBeGreaterThan(0);
+  });
+});

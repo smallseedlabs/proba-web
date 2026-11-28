@@ -21,7 +21,7 @@ import {
  * The Reddit post Proba drafted, as an editable approval card. Approving saves the copy shown (with any
  * edits) as the goal's post copy; nothing is posted or spent from this card. Rejecting saves nothing.
  */
-export function CreativeDraftCard({ ui, onAction, disabled, fallbackText }: ComponentRendererProps) {
+export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolved }: ComponentRendererProps) {
   const props = ui.props as {
     title?: string;
     description?: string;
@@ -472,6 +472,7 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText }: Comp
         )}
         <FieldError id={`${id}-error`}>{error}</FieldError>
       </CardBody>
+      {!resolved && (
       <CardFooter>
         <div className="flex flex-wrap gap-2">
           <Button onClick={approve} disabled={disabled}>
@@ -482,6 +483,7 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText }: Comp
           </Button>
         </div>
       </CardFooter>
+      )}
     </Card>
   );
 }
