@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Pencil, Rocket, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { AskPayload } from '../../lib/protocol';
-import { cardDailyBudget, cardDestination, primaryActionLabel } from './launch-card-model';
+import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, planLaunchOf, primaryActionLabel, targetingLabel } from './launch-card-model';
 import type { IncomingEvent } from '../../lib/transport';
 import { formatCurrency } from '../../lib/utils/format';
 import { cn } from '../../lib/utils/cn';
@@ -34,6 +34,8 @@ interface LaunchPreviewCardProps {
   onLaunch: (edited?: { headline?: string; body?: string; imageUrl?: string }) => Promise<void>;
   onSwitchToControlled: () => void;
   submitting?: boolean;
+  /** 1-Click Auto: the plan card's one click launches (create + activate within the shown caps). */
+  oneClick?: boolean;
 }
 
 export function LaunchPreviewCard({
@@ -54,12 +56,15 @@ export function LaunchPreviewCard({
   onLaunch,
   onSwitchToControlled,
   submitting = false,
+  oneClick = false,
 }: LaunchPreviewCardProps) {
   const uiProps = (event?.ui?.props ?? {}) as Record<string, unknown>;
   const draft = (uiProps.creativeDraft ?? uiProps.draft ?? uiProps.creative ?? uiProps) as Record<string, unknown>;
   const plan = (uiProps.plan ?? {}) as Record<string, unknown>;
   const targeting = (uiProps.targeting ?? {}) as Record<string, unknown>;
   const costImpact = (uiProps.costImpact ?? {}) as Record<string, unknown>;
+  const planLaunch = planLaunchOf(uiProps);
+  const oneClickLaunch = oneClick && planLaunch !== null && uiProps.toolName !== 'ads.create_campaign';
 
   const initialHeadline = typeof draft.headline === 'string' ? draft.headline : (ask?.title || goalTitle);
   const initialBody =
@@ -385,23 +390,21 @@ export function LaunchPreviewCard({
               : 'reddit';
 
   const platformLabel = platform === 'meta' ? 'Meta Feed' : platform === 'reddit' ? 'Reddit Ads' : platform.toUpperCase();
-  const budgetValue = cardDailyBudget(costImpact, uiProps, plan, dailyBudget);
+  const budgetValue = planLaunch?.dailyBudget ?? cardDailyBudget(costImpact, uiProps, plan, dailyBudget);
   const budgetCurrency =
-    typeof costImpact.currency === 'string'
+    planLaunch?.currency ??
+    (typeof costImpact.currency === 'string'
       ? costImpact.currency
       : typeof uiProps.currency === 'string'
         ? uiProps.currency
-        : currency;
+        : currency);
+  const lifetimeCap = typeof uiProps.lifetimeBudget === 'number' ? uiProps.lifetimeBudget : planLaunch?.lifetimeBudget;
+  const endDate = typeof uiProps.endDate === 'string' ? uiProps.endDate : planLaunch?.endDate;
+  const runDays = typeof uiProps.runDays === 'number' ? uiProps.runDays : planLaunch?.runDays;
 
   const destination = cardDestination(uiProps, draft, landingPageUrl);
 
-  const communities = Array.isArray(targeting.communities)
-    ? (targeting.communities as string[]).slice(0, 4).join(', ')
-    : null;
-  const interests = Array.isArray(targeting.interests)
-    ? (targeting.interests as string[]).slice(0, 4).join(', ')
-    : null;
-  const audienceSummary = communities ?? interests;
+  const audienceSummary = targetingLabel(targeting);
   const rationale = typeof draft.rationale === 'string' && draft.rationale.trim() ? draft.rationale.trim() : null;
   const planReasons =
     plan.reasons && typeof plan.reasons === 'object' && !Array.isArray(plan.reasons)
@@ -458,7 +461,7 @@ export function LaunchPreviewCard({
             <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2 text-[11px] text-slate-500">
               <span className="min-w-0 truncate">{destination}</span>
               <span className="shrink-0 rounded bg-[#2563EB] px-2 py-0.5 font-semibold text-white">
-                {typeof draft.ctaType === 'string' ? draft.ctaType.replace(/_/g, ' ') : 'Learn More'}
+                {ctaLabelOf(draft, uiProps)}
               </span>
             </div>
           )}
@@ -470,7 +473,7 @@ export function LaunchPreviewCard({
               <dt className="text-caption text-slate-500">Platform &amp; Audience</dt>
               <dd className="font-semibold text-[#0B0D12]">
                 {platformLabel}
-                {audienceSummary ? ` · ${audienceSummary}` : ' · High-intent buyers matched from your site'}
+                {audienceSummary ? ` · ${audienceSummary}` : ' · No targeting set (platform default, broad)'}
               </dd>
             </div>
             <div>
@@ -478,15 +481,26 @@ export function LaunchPreviewCard({
               <dd className="font-mono text-lg font-bold tabular-nums text-[#0B0D12]">
                 {formatCurrency(budgetValue, budgetCurrency)} / day
               </dd>
+              {planLaunch?.cappedBelowGoal && typeof planLaunch.goalDailyBudget === 'number' && (
+                <dd className="text-caption text-slate-600">
+                  Capped at {formatCurrency(budgetValue, budgetCurrency)} (goal {formatCurrency(planLaunch.goalDailyBudget, budgetCurrency)}/day)
+                </dd>
+              )}
             </div>
-            {typeof uiProps.lifetimeBudget === 'number' && (
+            {typeof lifetimeCap === 'number' && (
               <div>
                 <dt className="text-caption text-slate-500">Lifetime Cap</dt>
                 <dd className="font-mono text-body font-bold tabular-nums text-[#0B0D12]">
-                  {formatCurrency(uiProps.lifetimeBudget, budgetCurrency)}
-                  {typeof uiProps.endDate === 'string' ? ` · ends ${new Date(uiProps.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                  {formatCurrency(lifetimeCap, budgetCurrency)}
+                  {typeof endDate === 'string' ? ` · ends ${new Date(endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                  {typeof runDays === 'number' ? ` (${runDays} days)` : ''}
                 </dd>
               </div>
+            )}
+            {oneClickLaunch && (
+              <p className="text-caption text-slate-600">
+                One click approves this plan, creates the campaign and activates it within these caps. Nothing else is approved.
+              </p>
             )}
             {uiProps.createsPaused === true && (
               <p className="text-caption text-slate-600">Created paused on the platform: nothing delivers or spends until you activate it.</p>
@@ -523,7 +537,7 @@ export function LaunchPreviewCard({
             )}
             <div className="flex items-start gap-2 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-3 text-caption text-[#166534]">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#65A30D]" />
-              <span>Hard daily cap enforced. Proba pauses automatically if performance drops.</span>
+              <span>{SAFETY_FOOTER}</span>
             </div>
           </dl>
 
@@ -598,7 +612,7 @@ export function LaunchPreviewCard({
           className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-6 py-2.5 text-body font-semibold text-white shadow-sm transition hover:bg-[#1D4ED8] disabled:opacity-50"
         >
           <Rocket className="h-4 w-4" />
-          {primaryActionLabel(ask, uiProps, formatCurrency(budgetValue, budgetCurrency), submitting)}
+          {primaryActionLabel(ask, uiProps, formatCurrency(budgetValue, budgetCurrency), submitting, oneClick)}
         </button>
       </div>
     </div>

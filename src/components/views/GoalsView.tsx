@@ -24,7 +24,7 @@ import { Composer, ThreadView } from './Thread';
 import { NewGoalDialog } from './NewGoalDialog';
 import { GoalStatusPanel } from './GoalStatusPanel';
 import { GeoVisibilityPanel } from './GeoVisibilityPanel';
-import { goalLandingPageUrlFromAsks } from './launch-card-model';
+import { goalLandingPageUrlFromAsks, oneClickBinding, planLaunchOf } from './launch-card-model';
 import { LaunchPreviewCard } from './LaunchPreviewCard';
 import { MagicPromptCanvas } from './MagicPromptCanvas';
 
@@ -710,6 +710,7 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                       hasConnectedPlatform={hasConnectedPlatform}
                       canSwitchMode={canSwitchMode}
                       submitting={launchingAuto}
+                      oneClick
                       onConnectPlatform={
                         actionsClient
                           ? (provider) => {
@@ -736,9 +737,12 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                         }
                         setLaunchingAuto(true);
                         try {
+                          const launchProps = (launchEvent.ui?.props ?? {}) as Record<string, unknown>;
+                          const planLaunch = launchProps.toolName === 'ads.create_campaign' ? null : planLaunchOf(launchProps);
+                          const values = planLaunch ? { ...(edited ?? {}), oneClick: oneClickBinding(planLaunch) } : edited;
                           await respond(launchEvent, {
                             id: 'approve',
-                            ...(edited ? { values: edited } : {}),
+                            ...(values ? { values } : {}),
                           });
                         } finally {
                           setLaunchingAuto(false);

@@ -159,7 +159,9 @@ export function WorkspaceProvider({
         (choice === 'approve' || choice === 'edit') &&
         (ask.askType === 'plan_approval' ||
           (ask.askType === 'action_approval' &&
-            (ask.costEffect != null || ask.risk === 'high')));
+            (ask.costEffect != null || ask.risk === 'high')) ||
+          // A one-click launch binding is only honoured with a consumed single-use approval token.
+          Boolean((request.values as { oneClick?: unknown } | undefined)?.oneClick));
 
       let approvalToken: string | undefined;
       if (needsSpendToken && transport.mintApprovalToken) {
