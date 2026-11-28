@@ -61,7 +61,9 @@ export interface PlanLaunch {
   platform: 'meta' | 'reddit';
   landingPageUrl: string;
   /** One campaign per cell (platform, daily, lifetime); a single cell for a one-platform plan. */
-  cells: Array<{ platform: 'meta' | 'reddit'; dailyBudget: number; lifetimeBudget: number }>;
+  cells: Array<{ platform: 'meta' | 'reddit'; dailyBudget: number; lifetimeBudget: number; stage?: 2 }>;
+  /** staged = later cells launch only after an approved expansion on the first stage's results. */
+  rollout: 'all_at_once' | 'staged';
 }
 
 function cellsOf(raw: unknown): PlanLaunch['cells'] | null {
@@ -73,7 +75,7 @@ function cellsOf(raw: unknown): PlanLaunch['cells'] | null {
     const d = num(r?.dailyBudget);
     const lt = num(r?.lifetimeBudget);
     if (!platform || !d || !lt || out.some((x) => x.platform === platform)) return null;
-    out.push({ platform, dailyBudget: d, lifetimeBudget: lt });
+    out.push({ platform, dailyBudget: d, lifetimeBudget: lt, ...(r?.stage === 2 ? { stage: 2 as const } : {}) });
   }
   return out;
 }
@@ -94,6 +96,7 @@ export function planLaunchOf(uiProps: Props): PlanLaunch | null {
   if (!cells) return null;
   return {
     cells,
+    rollout: cells.some((c) => c.stage === 2) ? 'staged' : 'all_at_once',
     dailyBudget: daily,
     currency,
     ...(num(l.goalDailyBudget) ? { goalDailyBudget: num(l.goalDailyBudget) } : {}),
@@ -109,7 +112,7 @@ export function planLaunchOf(uiProps: Props): PlanLaunch | null {
 /** The binding the one click sends; the Hub refuses it unless it equals the approved plan. */
 export function oneClickBinding(launch: PlanLaunch) {
   return {
-    cells: launch.cells.map((c) => ({ platform: c.platform, dailyBudget: c.dailyBudget, lifetimeBudget: c.lifetimeBudget })),
+    cells: launch.cells.map((c) => ({ platform: c.platform, dailyBudget: c.dailyBudget, lifetimeBudget: c.lifetimeBudget, ...(c.stage === 2 ? { stage: 2 as const } : {}) })),
     currency: launch.currency,
     landingPageUrl: launch.landingPageUrl,
     activate: true,
@@ -150,3 +153,21 @@ export function ctaLabelOf(draft: Props, uiProps: Props): string {
 /** The safety line states what the system really does. */
 export const SAFETY_FOOTER =
   'Hard daily cap and lifetime cap enforced by Ads. The spend watchdog pauses a campaign spending over 3× its daily pace, and every campaign stops at its end date.';
+
+export interface PlanEvidence {
+  decision: string;
+  source: 'example' | 'research' | 'metrics';
+  ref: string;
+  note?: string;
+}
+
+/** What drove the plan (examples, research findings, metrics) and how sure the brain is. Never invented here. */
+export function planGrounding(plan: Props): { confidence: 'low' | 'medium' | 'high' | null; evidence: PlanEvidence[] } {
+  const confidence = plan.confidence === 'low' || plan.confidence === 'medium' || plan.confidence === 'high' ? plan.confidence : null;
+  const evidence = (Array.isArray(plan.evidence) ? plan.evidence : [])
+    .map((e) => e as Props)
+    .filter((e) => typeof e?.decision === 'string' && typeof e?.ref === 'string' && (e.source === 'example' || e.source === 'research' || e.source === 'metrics'))
+    .slice(0, 8)
+    .map((e) => ({ decision: String(e.decision), source: e.source as PlanEvidence['source'], ref: String(e.ref), ...(typeof e.note === 'string' ? { note: e.note } : {}) }));
+  return { confidence, evidence };
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Pencil, Rocket, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { AskPayload } from '../../lib/protocol';
-import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, planLaunchOf, primaryActionLabel, targetingLabel } from './launch-card-model';
+import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, planGrounding, planLaunchOf, primaryActionLabel, targetingLabel } from './launch-card-model';
 import type { IncomingEvent } from '../../lib/transport';
 import { formatCurrency } from '../../lib/utils/format';
 import { cn } from '../../lib/utils/cn';
@@ -407,13 +407,14 @@ export function LaunchPreviewCard({
   const destination = cardDestination(uiProps, draft, landingPageUrl);
 
   const audienceSummary = targetingLabel(targeting);
+  const grounding = planGrounding(plan);
   const rationale = typeof draft.rationale === 'string' && draft.rationale.trim() ? draft.rationale.trim() : null;
   const planReasons =
     plan.reasons && typeof plan.reasons === 'object' && !Array.isArray(plan.reasons)
       ? Object.entries(plan.reasons as Record<string, unknown>)
           .filter(([, v]) => typeof v === 'string' && v.trim().length > 0)
           // Platform choice (which connected platforms, and why any were left out) always shows first.
-          .sort(([a], [b]) => Number(/^platforms?$/.test(b)) - Number(/^platforms?$/.test(a)))
+          .sort(([a], [b]) => Number(/^(platforms?|rollout)$/.test(b)) - Number(/^(platforms?|rollout)$/.test(a)))
           .slice(0, 4)
           .map(([k, v]) => ({ key: k, reason: String(v) }))
       : [];
@@ -503,10 +504,13 @@ export function LaunchPreviewCard({
             )}
             {planLaunch && planLaunch.cells.length > 1 && (
               <div>
-                <dt className="text-caption text-slate-500">Campaigns</dt>
+                <dt className="text-caption text-slate-500">
+                  Campaigns{planLaunch.rollout === 'staged' ? ' · staged rollout' : ''}
+                </dt>
                 {planLaunch.cells.map((c) => (
                   <dd key={c.platform} className="font-mono text-caption tabular-nums text-[#0B0D12]">
                     {c.platform === 'meta' ? 'Meta' : 'Reddit'}: {formatCurrency(c.dailyBudget, budgetCurrency)}/day · {formatCurrency(c.lifetimeBudget, budgetCurrency)} total
+                    {c.stage === 2 ? ' · later, if the first stage earns it' : ' · now'}
                   </dd>
                 ))}
               </div>
@@ -514,7 +518,9 @@ export function LaunchPreviewCard({
             {oneClickLaunch && (
               <p className="text-caption text-slate-600">
                 {planLaunch && planLaunch.cells.length > 1
-                  ? `One click approves this plan, creates these ${planLaunch.cells.length} campaigns and activates them within these caps. If a platform rejects its campaign, the others keep running. Nothing else is approved.`
+                  ? planLaunch.rollout === 'staged'
+                    ? 'One click approves this plan and launches the first stage now within these caps. The later stage launches only if the optimiser expands it on the first results, at exactly the amount shown. If a platform rejects its campaign, the others keep running. Nothing else is approved.'
+                    : `One click approves this plan, creates these ${planLaunch.cells.length} campaigns and activates them within these caps. If a platform rejects its campaign, the others keep running. Nothing else is approved.`
                   : 'One click approves this plan, creates the campaign and activates it within these caps. Nothing else is approved.'}
               </p>
             )}
@@ -545,6 +551,31 @@ export function LaunchPreviewCard({
                     {planReasons.map((r) => (
                       <li key={r.key}>
                         <span className="font-semibold capitalize text-[#0B0D12]">{r.key}:</span> {r.reason}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            {(grounding.confidence || grounding.evidence.length > 0) && (
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-3 text-caption">
+                <dt className="flex items-center gap-2 font-semibold text-[#0B0D12]">
+                  Evidence behind this plan
+                  {grounding.confidence && (
+                    <Badge tone={grounding.confidence === 'high' ? 'success' : grounding.confidence === 'medium' ? 'neutral' : 'warning'}>
+                      Confidence: {grounding.confidence}
+                    </Badge>
+                  )}
+                </dt>
+                {grounding.evidence.length === 0 ? (
+                  <dd className="mt-1 text-slate-600">No past examples or research matched this goal yet, so this is a first test.</dd>
+                ) : (
+                  <ul className="mt-1.5 space-y-1 text-[12px] text-slate-600">
+                    {grounding.evidence.map((e, i) => (
+                      <li key={`${e.ref}-${i}`}>
+                        <span className="font-semibold capitalize text-[#0B0D12]">{e.decision}:</span>{' '}
+                        {e.source === 'example' ? 'past outcome' : e.source === 'research' ? 'research' : 'live metrics'} {e.ref}
+                        {e.note ? ` (${e.note})` : ''}
                       </li>
                     ))}
                   </ul>
