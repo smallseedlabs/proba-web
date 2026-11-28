@@ -412,7 +412,9 @@ export function LaunchPreviewCard({
     plan.reasons && typeof plan.reasons === 'object' && !Array.isArray(plan.reasons)
       ? Object.entries(plan.reasons as Record<string, unknown>)
           .filter(([, v]) => typeof v === 'string' && v.trim().length > 0)
-          .slice(0, 3)
+          // Platform choice (which connected platforms, and why any were left out) always shows first.
+          .sort(([a], [b]) => Number(/^platforms?$/.test(b)) - Number(/^platforms?$/.test(a)))
+          .slice(0, 4)
           .map(([k, v]) => ({ key: k, reason: String(v) }))
       : [];
 
