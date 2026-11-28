@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AskPayload } from '../../lib/protocol';
-import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, goalLandingPageUrlFromAsks, isLaunchAsk, oneClickBinding, planLaunchOf, primaryActionLabel, targetingLabel } from './launch-card-model';
+import { planGrounding, SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, goalLandingPageUrlFromAsks, isLaunchAsk, oneClickBinding, planLaunchOf, primaryActionLabel, targetingLabel } from './launch-card-model';
 
 const ask = (extra: Record<string, unknown> = {}) => ({ askId: 'a1', askType: 'action_approval', title: 't', ...extra }) as unknown as AskPayload;
 const URL = 'https://example.com/post/1';
@@ -53,6 +53,12 @@ describe('one-click plan card (what one click stands for)', () => {
     expect(planLaunchOf({ launch: { ...launch, cells: [cells[0], cells[0]] } })).toBeNull();
     expect(planLaunchOf({ launch: { ...launch, cells: [{ platform: 'reddit', dailyBudget: 5 }] } })).toBeNull();
   });
+  it('a staged plan binds each cell with its stage, so the click stands for the rollout shown', () => {
+    const cells = [{ platform: 'meta', dailyBudget: 5, lifetimeBudget: 35 }, { platform: 'reddit', dailyBudget: 5, lifetimeBudget: 35, stage: 2 }];
+    const l = planLaunchOf({ launch: { ...launch, dailyBudget: 10, lifetimeBudget: 70, cells } })!;
+    expect(l.rollout).toBe('staged');
+    expect(oneClickBinding(l).cells).toEqual(cells);
+  });
   it('labels the button as a launch only in one-click mode on a complete plan card', () => {
     const ask = { askId: 'a', askType: 'action_approval' } as never;
     expect(primaryActionLabel(ask, { launch, creativeDraft: {} }, '£5', false, true)).toBe('Approve & Launch (£5/day)');
@@ -66,5 +72,13 @@ describe('one-click plan card (what one click stands for)', () => {
     expect(ctaLabelOf({}, {})).toBe('Learn More');
     expect(SAFETY_FOOTER).toMatch(/3×/);
     expect(SAFETY_FOOTER).not.toMatch(/performance drops/);
+  });
+});
+
+describe('plan grounding on the card', () => {
+  it('shows only well-formed evidence and the brain confidence; nothing is invented when absent', () => {
+    expect(planGrounding({})).toEqual({ confidence: null, evidence: [] });
+    const g = planGrounding({ confidence: 'low', evidence: [{ decision: 'platforms', source: 'research', ref: 'f1' }, { decision: 'x', source: 'guess', ref: 'y' }] });
+    expect(g).toEqual({ confidence: 'low', evidence: [{ decision: 'platforms', source: 'research', ref: 'f1' }] });
   });
 });
