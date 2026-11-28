@@ -23,9 +23,11 @@ export function isLaunchAsk(ask: AskPayload | undefined, uiProps: Props): boolea
   return typeof proposed === 'number' && Number.isFinite(proposed);
 }
 
-export function primaryActionLabel(ask: AskPayload | undefined, uiProps: Props, budgetText: string, submitting: boolean): string {
+export function primaryActionLabel(ask: AskPayload | undefined, uiProps: Props, budgetText: string, submitting: boolean, oneClick = false): string {
   const launch = isLaunchAsk(ask, uiProps);
-  if (submitting) return launch ? 'Launching…' : 'Approving…';
+  const oneClickLaunch = oneClick && !launch && planLaunchOf(uiProps) !== null;
+  if (submitting) return launch || oneClickLaunch ? 'Launching…' : 'Approving…';
+  if (oneClickLaunch) return `Approve & Launch (${budgetText}/day)`;
   return launch ? `Approve Spend & Launch (${budgetText}/day)` : 'Approve plan';
 }
 
@@ -45,3 +47,89 @@ export function goalLandingPageUrlFromAsks(asks: ReadonlyArray<AskPayload | null
   }
   return undefined;
 }
+
+const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined);
+
+export interface PlanLaunch {
+  dailyBudget: number;
+  currency: string;
+  goalDailyBudget?: number;
+  cappedBelowGoal: boolean;
+  runDays: number;
+  lifetimeBudget: number;
+  endDate: string;
+  platform: 'meta' | 'reddit';
+  landingPageUrl: string;
+}
+
+/** The plan card's launch props (Hub-computed): exact amounts one click would stand for. Null when incomplete. */
+export function planLaunchOf(uiProps: Props): PlanLaunch | null {
+  const l = uiProps.launch as Props | undefined;
+  if (!l || typeof l !== 'object') return null;
+  const daily = num(l.dailyBudget);
+  const lifetime = num(l.lifetimeBudget);
+  const runDays = num(l.runDays);
+  const currency = str(l.currency);
+  const url = str(l.landingPageUrl);
+  const endDate = str(l.endDate);
+  const platform = l.platform === 'meta' || l.platform === 'reddit' ? l.platform : null;
+  if (!daily || !lifetime || !runDays || !currency || !url || !endDate || !platform) return null;
+  return {
+    dailyBudget: daily,
+    currency,
+    ...(num(l.goalDailyBudget) ? { goalDailyBudget: num(l.goalDailyBudget) } : {}),
+    cappedBelowGoal: l.cappedBelowGoal === true,
+    runDays,
+    lifetimeBudget: lifetime,
+    endDate,
+    platform,
+    landingPageUrl: url,
+  };
+}
+
+/** The binding the one click sends; the Hub refuses it unless it equals the approved plan. */
+export function oneClickBinding(launch: PlanLaunch) {
+  return {
+    dailyBudget: launch.dailyBudget,
+    lifetimeBudget: launch.lifetimeBudget,
+    currency: launch.currency,
+    landingPageUrl: launch.landingPageUrl,
+    platform: launch.platform,
+    activate: true,
+  };
+}
+
+const LANGUAGE_NAMES: Record<string, string> = { EN: 'English', ES: 'Spanish', FR: 'French', DE: 'German', IT: 'Italian', PT: 'Portuguese', NL: 'Dutch', HI: 'Hindi' };
+
+/** The plan's real targeting in words (geo, language, age, gender, interests/communities). Never a template. */
+export function targetingLabel(targeting: Props): string | null {
+  const parts: string[] = [];
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : []);
+  const geos = list(targeting.geolocations);
+  if (geos.length) parts.push(geos.slice(0, 4).join(', '));
+  const langs = list(targeting.languages).map((l) => LANGUAGE_NAMES[l.toUpperCase()] ?? l);
+  if (langs.length) parts.push(langs.slice(0, 3).join('/'));
+  const min = num(targeting.ageMin);
+  const max = num(targeting.ageMax);
+  if (min || max) parts.push(`age ${min ?? 18}–${max ?? '65+'}`);
+  const genders = list(targeting.genders);
+  if (genders.length === 1) parts.push(genders[0].toLowerCase());
+  const extra = list(targeting.communities).length ? list(targeting.communities) : list(targeting.interests);
+  if (extra.length) parts.push(extra.slice(0, 4).join(', '));
+  return parts.length ? parts.join(' · ') : null;
+}
+
+const CTA_LABEL: Record<string, string> = {
+  LEARN_MORE: 'Learn More', WATCH_NOW: 'Watch Now', VIEW_MORE: 'View More', SIGN_UP: 'Sign Up', SHOP_NOW: 'Shop Now',
+  GET_QUOTE: 'Get Quote', DOWNLOAD: 'Download', SUBSCRIBE: 'Subscribe', APPLY_NOW: 'Apply Now',
+};
+
+/** The preview button shows the CTA the plan chose (draft.ctaType), else the launch args', else Learn More. */
+export function ctaLabelOf(draft: Props, uiProps: Props): string {
+  const v = str(draft.ctaType) ?? str(uiProps.ctaType);
+  return v ? CTA_LABEL[v.toUpperCase()] ?? v.replace(/_/g, ' ') : 'Learn More';
+}
+
+/** The safety line states what the system really does. */
+export const SAFETY_FOOTER =
+  'Hard daily cap and lifetime cap enforced by Ads. The spend watchdog pauses a campaign spending over 3× its daily pace, and every campaign stops at its end date.';

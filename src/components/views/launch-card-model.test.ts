@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AskPayload } from '../../lib/protocol';
-import { cardDailyBudget, cardDestination, goalLandingPageUrlFromAsks, isLaunchAsk, primaryActionLabel } from './launch-card-model';
+import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, goalLandingPageUrlFromAsks, isLaunchAsk, oneClickBinding, planLaunchOf, primaryActionLabel, targetingLabel } from './launch-card-model';
 
 const ask = (extra: Record<string, unknown> = {}) => ({ askId: 'a1', askType: 'action_approval', title: 't', ...extra }) as unknown as AskPayload;
 const URL = 'https://example.com/post/1';
@@ -34,5 +34,30 @@ describe('plan/launch card invariants (any destination)', () => {
   it('reads the goal URL from the research card', () => {
     expect(goalLandingPageUrlFromAsks([null, ask({ research: { landingPageUrl: URL } })])).toBe(URL);
     expect(goalLandingPageUrlFromAsks([ask()])).toBeUndefined();
+  });
+});
+
+describe('one-click plan card (what one click stands for)', () => {
+  const launch = { dailyBudget: 5, currency: 'GBP', goalDailyBudget: 10, cappedBelowGoal: true, runDays: 7, lifetimeBudget: 35, endDate: '2026-12-05T17:00:00.000Z', platform: 'meta', landingPageUrl: 'https://www.instagram.com/reel/x/' };
+  it('sends exactly the amounts the card shows, and only when the Hub supplied all of them', () => {
+    const l = planLaunchOf({ launch });
+    expect(l).not.toBeNull();
+    expect(oneClickBinding(l!)).toEqual({ dailyBudget: 5, lifetimeBudget: 35, currency: 'GBP', landingPageUrl: 'https://www.instagram.com/reel/x/', platform: 'meta', activate: true });
+    expect(planLaunchOf({ launch: { ...launch, lifetimeBudget: undefined } })).toBeNull();
+    expect(planLaunchOf({})).toBeNull();
+  });
+  it('labels the button as a launch only in one-click mode on a complete plan card', () => {
+    const ask = { askId: 'a', askType: 'action_approval' } as never;
+    expect(primaryActionLabel(ask, { launch, creativeDraft: {} }, '£5', false, true)).toBe('Approve & Launch (£5/day)');
+    expect(primaryActionLabel(ask, { launch, creativeDraft: {} }, '£5', false, false)).toBe('Approve plan');
+    expect(primaryActionLabel(ask, { creativeDraft: {} }, '£5', false, true)).toBe('Approve plan');
+  });
+  it('describes the real targeting and the chosen CTA, never a template', () => {
+    expect(targetingLabel({ geolocations: ['GB'], languages: ['EN'], ageMin: 18, ageMax: 34 })).toBe('GB · English · age 18–34');
+    expect(targetingLabel({})).toBeNull();
+    expect(ctaLabelOf({ ctaType: 'WATCH_NOW' }, {})).toBe('Watch Now');
+    expect(ctaLabelOf({}, {})).toBe('Learn More');
+    expect(SAFETY_FOOTER).toMatch(/3×/);
+    expect(SAFETY_FOOTER).not.toMatch(/performance drops/);
   });
 });
