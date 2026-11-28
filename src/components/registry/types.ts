@@ -22,6 +22,8 @@ export interface ComponentRendererProps {
   onAction?: (request: ActionRequest) => void;
   /** Set once the user has responded, or while the response is in flight. */
   disabled?: boolean;
+  /** The ask is answered or expired: render the card read-only, without decision buttons. */
+  resolved?: boolean;
 }
 
 export type { ActionRequest };

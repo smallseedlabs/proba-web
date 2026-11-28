@@ -1,5 +1,6 @@
 import { Button, type ButtonVariant } from '../ui/button';
 import type { ComponentRendererProps, UIActionSpec } from './types';
+import { useCardResolved } from './resolved';
 
 function variantFor(style: UIActionSpec['style']): ButtonVariant {
   if (style === 'primary') return 'primary';
@@ -18,7 +19,8 @@ export function ActionBar({
   disabled?: boolean;
   className?: string;
 }) {
-  if (actions.length === 0) return null;
+  const resolved = useCardResolved();
+  if (actions.length === 0 || resolved) return null;
   return (
     <div className={className ?? 'flex flex-wrap items-center gap-2'}>
       {actions.map((action) => (
