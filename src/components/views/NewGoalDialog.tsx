@@ -77,7 +77,7 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
       : budget.trim()
         ? Number(budget)
         : undefined;
-    if (amount !== undefined && (Number.isNaN(amount) || amount <= 0)) next.budget = 'Enter a daily budget greater than zero.';
+    if (amount !== undefined && (Number.isNaN(amount) || amount <= 0)) next.budget = 'Enter a total budget greater than zero.';
 
     setErrors(next);
     if (Object.keys(next).length) return;
@@ -85,7 +85,7 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
     const ok = await createGoal({
       title: derivedTitle,
       description: description.trim() || undefined,
-      dailyBudget: amount,
+      totalBudget: amount,
       currency,
       landingPageUrl: landing.ok ? landing.url : undefined,
     });
@@ -104,7 +104,7 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
       title={isAuto ? 'Launch a campaign' : 'Create a goal'}
       description={
         isAuto
-          ? 'Paste your website URL and daily budget cap. Proba will research your product and build a ready-to-launch campaign.'
+          ? 'Paste your website URL and total budget. Proba splits that amount across days and platforms and will never exceed it.'
           : 'Tell Proba what you want to launch or test. It will propose a plan for your approval before anything goes live.'
       }
       footer={
@@ -163,7 +163,7 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
               <FieldError id={ids.landingError}>{errors.landingPageUrl}</FieldError>
             </div>
             <div className="space-y-1.5">
-              <Label>Daily budget cap</Label>
+              <Label>Total budget</Label>
               <div className="grid grid-cols-4 gap-2">
                 {AUTO_BUDGET_PRESETS.map((amt) => (
                   <button
@@ -177,7 +177,7 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
                         : 'bg-background text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    ${amt}/day
+                    {currency === "GBP" ? "£" : currency === "EUR" ? "€" : "$"}{amt} total
                   </button>
                 ))}
                 <button
@@ -200,7 +200,7 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
                     type="number"
                     inputMode="decimal"
                     min={1}
-                    placeholder="Daily cap"
+                    placeholder="Total budget"
                     value={budget}
                     onChange={(e) => setBudget(e.target.value)}
                   />
@@ -213,7 +213,7 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
               )}
               <FieldError id={ids.budgetError}>{errors.budget}</FieldError>
               <FieldHint id={ids.budgetHint}>
-                Daily spend cap. Nothing is spent until you click Launch Campaign.
+                This is the most Proba will spend on this goal in total. The brain splits it across days and platforms. Nothing is spent until you approve.
               </FieldHint>
             </div>
           </>
@@ -246,7 +246,7 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
         </div>
         <div className="grid grid-cols-[1fr_120px] gap-3">
           <div className="space-y-1.5">
-            <Label htmlFor={ids.budget}>Daily budget cap</Label>
+            <Label htmlFor={ids.budget}>Total budget</Label>
             <Input
               id={ids.budget}
               type="number"
@@ -268,7 +268,7 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
           </div>
         </div>
         <FieldError id={ids.budgetError}>{errors.budget}</FieldError>
-        <FieldHint id={ids.budgetHint}>Proba will never exceed this cap. Any spend still requires your approval.</FieldHint>
+        <FieldHint id={ids.budgetHint}>This is the most Proba will spend on this goal in total. The brain splits it across days and platforms. Any spend still requires your approval.</FieldHint>
         <div className="space-y-1.5">
           <Label htmlFor={ids.landingPageUrl}>Landing page URL</Label>
           <Input

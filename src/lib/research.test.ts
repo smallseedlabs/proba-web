@@ -65,7 +65,7 @@ describe('buildCreateGoalPayload', () => {
     const result = buildCreateGoalPayload({
       title: 'Launch',
       description: 'Context',
-      dailyBudget: 120,
+      totalBudget: 120,
       currency: 'USD',
       landingPageUrl: LANDING,
     });
@@ -74,7 +74,7 @@ describe('buildCreateGoalPayload', () => {
       payload: {
         title: 'Launch',
         description: 'Context',
-        budget: { daily: 120, currency: 'USD' },
+        budget: { daily: 17.14, total: 120, currency: 'USD' },
         userSuppliedInput: { landingPageUrl: LANDING },
       },
     });

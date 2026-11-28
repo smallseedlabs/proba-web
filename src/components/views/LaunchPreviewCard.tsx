@@ -402,7 +402,6 @@ export function LaunchPreviewCard({
         : currency);
   const lifetimeCap = typeof uiProps.lifetimeBudget === 'number' ? uiProps.lifetimeBudget : planLaunch?.lifetimeBudget;
   const endDate = typeof uiProps.endDate === 'string' ? uiProps.endDate : planLaunch?.endDate;
-  const runDays = typeof uiProps.runDays === 'number' ? uiProps.runDays : planLaunch?.runDays;
 
   const destination = cardDestination(uiProps, draft, landingPageUrl);
 
@@ -482,26 +481,17 @@ export function LaunchPreviewCard({
               </dd>
             </div>
             <div>
-              <dt className="text-caption text-slate-500">Daily Spend Cap</dt>
+              <dt className="text-caption text-slate-500">Budget</dt>
               <dd className="font-mono text-lg font-bold tabular-nums text-[#0B0D12]">
-                {formatCurrency(budgetValue, budgetCurrency)} / day
+                {typeof lifetimeCap === 'number'
+                  ? `Total budget ${formatCurrency(lifetimeCap, budgetCurrency)} · up to ${formatCurrency(budgetValue, budgetCurrency)}/day${
+                      typeof endDate === 'string'
+                        ? ` · ends ${new Date(endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                        : ''
+                    }`
+                  : `${formatCurrency(budgetValue, budgetCurrency)} / day`}
               </dd>
-              {planLaunch?.cappedBelowGoal && typeof planLaunch.goalDailyBudget === 'number' && (
-                <dd className="text-caption text-slate-600">
-                  Capped at {formatCurrency(budgetValue, budgetCurrency)} (goal {formatCurrency(planLaunch.goalDailyBudget, budgetCurrency)}/day)
-                </dd>
-              )}
             </div>
-            {typeof lifetimeCap === 'number' && (
-              <div>
-                <dt className="text-caption text-slate-500">Lifetime Cap</dt>
-                <dd className="font-mono text-body font-bold tabular-nums text-[#0B0D12]">
-                  {formatCurrency(lifetimeCap, budgetCurrency)}
-                  {typeof endDate === 'string' ? ` · ends ${new Date(endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
-                  {typeof runDays === 'number' ? ` (${runDays} days)` : ''}
-                </dd>
-              </div>
-            )}
             {planLaunch && planLaunch.cells.length > 1 && (
               <div>
                 <dt className="text-caption text-slate-500">
