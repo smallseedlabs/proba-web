@@ -60,6 +60,22 @@ export interface PlanLaunch {
   endDate: string;
   platform: 'meta' | 'reddit';
   landingPageUrl: string;
+  /** One campaign per cell (platform, daily, lifetime); a single cell for a one-platform plan. */
+  cells: Array<{ platform: 'meta' | 'reddit'; dailyBudget: number; lifetimeBudget: number }>;
+}
+
+function cellsOf(raw: unknown): PlanLaunch['cells'] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const out: PlanLaunch['cells'] = [];
+  for (const c of raw) {
+    const r = c as Props;
+    const platform = r?.platform === 'meta' || r?.platform === 'reddit' ? r.platform : null;
+    const d = num(r?.dailyBudget);
+    const lt = num(r?.lifetimeBudget);
+    if (!platform || !d || !lt || out.some((x) => x.platform === platform)) return null;
+    out.push({ platform, dailyBudget: d, lifetimeBudget: lt });
+  }
+  return out;
 }
 
 /** The plan card's launch props (Hub-computed): exact amounts one click would stand for. Null when incomplete. */
@@ -74,7 +90,10 @@ export function planLaunchOf(uiProps: Props): PlanLaunch | null {
   const endDate = str(l.endDate);
   const platform = l.platform === 'meta' || l.platform === 'reddit' ? l.platform : null;
   if (!daily || !lifetime || !runDays || !currency || !url || !endDate || !platform) return null;
+  const cells: PlanLaunch['cells'] | null = l.cells === undefined ? [{ platform, dailyBudget: daily, lifetimeBudget: lifetime }] : cellsOf(l.cells);
+  if (!cells) return null;
   return {
+    cells,
     dailyBudget: daily,
     currency,
     ...(num(l.goalDailyBudget) ? { goalDailyBudget: num(l.goalDailyBudget) } : {}),
@@ -90,11 +109,9 @@ export function planLaunchOf(uiProps: Props): PlanLaunch | null {
 /** The binding the one click sends; the Hub refuses it unless it equals the approved plan. */
 export function oneClickBinding(launch: PlanLaunch) {
   return {
-    dailyBudget: launch.dailyBudget,
-    lifetimeBudget: launch.lifetimeBudget,
+    cells: launch.cells.map((c) => ({ platform: c.platform, dailyBudget: c.dailyBudget, lifetimeBudget: c.lifetimeBudget })),
     currency: launch.currency,
     landingPageUrl: launch.landingPageUrl,
-    platform: launch.platform,
     activate: true,
   };
 }

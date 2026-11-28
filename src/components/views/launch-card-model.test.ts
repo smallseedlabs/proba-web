@@ -42,9 +42,16 @@ describe('one-click plan card (what one click stands for)', () => {
   it('sends exactly the amounts the card shows, and only when the Hub supplied all of them', () => {
     const l = planLaunchOf({ launch });
     expect(l).not.toBeNull();
-    expect(oneClickBinding(l!)).toEqual({ dailyBudget: 5, lifetimeBudget: 35, currency: 'GBP', landingPageUrl: 'https://www.instagram.com/reel/x/', platform: 'meta', activate: true });
+    expect(oneClickBinding(l!)).toEqual({ cells: [{ platform: 'meta', dailyBudget: 5, lifetimeBudget: 35 }], currency: 'GBP', landingPageUrl: 'https://www.instagram.com/reel/x/', activate: true });
     expect(planLaunchOf({ launch: { ...launch, lifetimeBudget: undefined } })).toBeNull();
     expect(planLaunchOf({})).toBeNull();
+  });
+  it('a multi-platform plan binds every cell exactly as shown; a malformed cell list makes the card not one-click', () => {
+    const cells = [{ platform: 'meta', dailyBudget: 5, lifetimeBudget: 35 }, { platform: 'reddit', dailyBudget: 5, lifetimeBudget: 35 }];
+    const l = planLaunchOf({ launch: { ...launch, dailyBudget: 10, lifetimeBudget: 70, cells } });
+    expect(oneClickBinding(l!)).toEqual({ cells, currency: 'GBP', landingPageUrl: 'https://www.instagram.com/reel/x/', activate: true });
+    expect(planLaunchOf({ launch: { ...launch, cells: [cells[0], cells[0]] } })).toBeNull();
+    expect(planLaunchOf({ launch: { ...launch, cells: [{ platform: 'reddit', dailyBudget: 5 }] } })).toBeNull();
   });
   it('labels the button as a launch only in one-click mode on a complete plan card', () => {
     const ask = { askId: 'a', askType: 'action_approval' } as never;

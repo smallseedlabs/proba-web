@@ -389,7 +389,9 @@ export function LaunchPreviewCard({
               ? 'meta'
               : 'reddit';
 
-  const platformLabel = platform === 'meta' ? 'Meta Feed' : platform === 'reddit' ? 'Reddit Ads' : platform.toUpperCase();
+  const singlePlatformLabel = platform === 'meta' ? 'Meta Feed' : platform === 'reddit' ? 'Reddit Ads' : platform.toUpperCase();
+  const platformLabel =
+    planLaunch && planLaunch.cells.length > 1 ? planLaunch.cells.map((c) => (c.platform === 'meta' ? 'Meta' : 'Reddit')).join(' + ') : singlePlatformLabel;
   const budgetValue = planLaunch?.dailyBudget ?? cardDailyBudget(costImpact, uiProps, plan, dailyBudget);
   const budgetCurrency =
     planLaunch?.currency ??
@@ -410,7 +412,9 @@ export function LaunchPreviewCard({
     plan.reasons && typeof plan.reasons === 'object' && !Array.isArray(plan.reasons)
       ? Object.entries(plan.reasons as Record<string, unknown>)
           .filter(([, v]) => typeof v === 'string' && v.trim().length > 0)
-          .slice(0, 3)
+          // Platform choice (which connected platforms, and why any were left out) always shows first.
+          .sort(([a], [b]) => Number(/^platforms?$/.test(b)) - Number(/^platforms?$/.test(a)))
+          .slice(0, 4)
           .map(([k, v]) => ({ key: k, reason: String(v) }))
       : [];
 
@@ -497,9 +501,21 @@ export function LaunchPreviewCard({
                 </dd>
               </div>
             )}
+            {planLaunch && planLaunch.cells.length > 1 && (
+              <div>
+                <dt className="text-caption text-slate-500">Campaigns</dt>
+                {planLaunch.cells.map((c) => (
+                  <dd key={c.platform} className="font-mono text-caption tabular-nums text-[#0B0D12]">
+                    {c.platform === 'meta' ? 'Meta' : 'Reddit'}: {formatCurrency(c.dailyBudget, budgetCurrency)}/day · {formatCurrency(c.lifetimeBudget, budgetCurrency)} total
+                  </dd>
+                ))}
+              </div>
+            )}
             {oneClickLaunch && (
               <p className="text-caption text-slate-600">
-                One click approves this plan, creates the campaign and activates it within these caps. Nothing else is approved.
+                {planLaunch && planLaunch.cells.length > 1
+                  ? `One click approves this plan, creates these ${planLaunch.cells.length} campaigns and activates them within these caps. If a platform rejects its campaign, the others keep running. Nothing else is approved.`
+                  : 'One click approves this plan, creates the campaign and activates it within these caps. Nothing else is approved.'}
               </p>
             )}
             {uiProps.createsPaused === true && (
