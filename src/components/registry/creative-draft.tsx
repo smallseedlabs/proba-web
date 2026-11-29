@@ -5,6 +5,8 @@ import { useActionsClient } from '../../state/actions';
 import { Button } from '../ui/button';
 import { Card, CardBody, CardFooter, CardHeader } from '../ui/card';
 import { FieldError, FieldHint, Input, Label, NativeSelect, Textarea } from '../ui/field';
+import { formatCurrency } from '../../lib/utils/format';
+import { planLaunchOf } from '../views/launch-card-model';
 import { RiskBadge } from './cards';
 import type { ComponentRendererProps } from './types';
 import {
@@ -32,6 +34,7 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
   };
   const draft = props.creativeDraft;
   const plan = props.plan;
+  const launch = planLaunchOf(ui.props as Record<string, unknown>);
   const targeting = props.targeting;
   const initialCommunities = (targeting?.communities ?? []).join(', ');
   const [headline, setHeadline] = useState(draft.headline);
@@ -421,6 +424,29 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
               Platform: {platformLabel}
               {plan.durationDays ? ` · Runs ${plan.durationDays} days` : ''}
             </p>
+            {launch && (
+              <p className="text-caption font-medium text-foreground sm:col-span-2">
+                {formatCurrency(launch.lifetimeBudget, launch.currency)} total · up to{' '}
+                {formatCurrency(launch.dailyBudget, launch.currency)}/day · ends{' '}
+                {new Date(launch.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </p>
+            )}
+            {(launch?.cells && launch.cells.length > 0 ? launch.cells : plan.cells) && (
+              <div className="sm:col-span-2 space-y-1">
+                <p className="text-caption font-medium text-muted-foreground">Rollout cells</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(launch?.cells ?? plan.cells ?? []).map((cell, idx) => (
+                    <span key={`${cell.platform ?? 'cell'}-${idx}`} className="rounded border bg-background px-2 py-0.5 text-caption">
+                      <span className="capitalize font-medium">{cell.platform ?? 'platform'}</span>
+                      {typeof cell.dailyBudget === 'number'
+                        ? ` · ${formatCurrency(cell.dailyBudget, launch?.currency ?? 'USD')}/day`
+                        : ''}
+                      {cell.stage === 2 ? ' (Stage 2)' : ' (Stage 1)'}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
         {targeting && (
@@ -448,6 +474,44 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body">
               {Object.entries(plan.reasons).map(([field, reason]) => (
                 <li key={field}>{reason}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {(plan?.confidence || (plan?.evidence && plan.evidence.length > 0)) && (
+          <div>
+            <p className="text-caption font-medium uppercase tracking-wide text-muted-foreground">
+              Evidence behind this plan{plan.confidence ? ` · Confidence: ${plan.confidence}` : ''}
+            </p>
+            {plan.evidence && plan.evidence.length > 0 ? (
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body">
+                {plan.evidence.map((e, idx) => (
+                  <li key={`${e.ref ?? 'ev'}-${idx}`}>
+                    <span className="font-medium capitalize">{e.decision ?? 'decision'}:</span>{' '}
+                    {e.source === 'example' ? 'past outcome' : e.source === 'research' ? 'research' : e.source === 'metrics' ? 'live metrics' : e.source ?? 'evidence'}{' '}
+                    {e.ref ?? ''}
+                    {e.note ? ` (${e.note})` : ''}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-caption text-muted-foreground">
+                No past examples or research matched this goal yet, so this is a first test.
+              </p>
+            )}
+          </div>
+        )}
+        {plan?.minimums && plan.minimums.length > 0 && (
+          <div>
+            <p className="text-caption font-medium uppercase tracking-wide text-muted-foreground">Platform minimums</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body">
+              {plan.minimums.map((m, idx) => (
+                <li key={`${m.platform ?? 'min'}-${idx}`}>
+                  <span className="font-medium capitalize">{m.platform ?? 'platform'}:</span>{' '}
+                  {typeof m.minDailyBudget === 'number' ? `${formatCurrency(m.minDailyBudget, launch?.currency ?? 'USD')}/day` : 'unavailable'}
+                  {m.source ? ` (${m.source}${m.field ? ` · ${m.field}` : ''})` : ''}
+                  {m.note ? ` — ${m.note}` : ''}
+                </li>
               ))}
             </ul>
           </div>

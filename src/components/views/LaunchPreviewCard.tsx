@@ -364,7 +364,7 @@ export function LaunchPreviewCard({
             <div className="h-3.5 w-4/5 animate-pulse rounded bg-slate-200/60" />
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-400">
-            <span>Cap: {formatCurrency(dailyBudget, currency)}/day</span>
+            <span>Total budget: {formatCurrency(dailyBudget, currency)}</span>
             <span>Preparing preview…</span>
           </div>
         </div>
@@ -572,6 +572,22 @@ export function LaunchPreviewCard({
                 )}
               </div>
             )}
+            {Array.isArray((plan as { minimums?: unknown }).minimums) &&
+              ((plan as { minimums: Array<{ platform?: string; source?: string; minDailyBudget?: number; field?: string; note?: string }> }).minimums.length > 0) && (
+                <div className="rounded-xl border border-[#E2E8F0] bg-white p-3 text-caption">
+                  <dt className="font-semibold text-[#0B0D12]">Platform minimums</dt>
+                  <ul className="mt-1.5 space-y-1 text-[12px] text-slate-600">
+                    {(plan as { minimums: Array<{ platform?: string; source?: string; minDailyBudget?: number; field?: string; note?: string }> }).minimums.map((m, i) => (
+                      <li key={`${m.platform ?? 'plat'}-${i}`}>
+                        <span className="font-semibold capitalize text-[#0B0D12]">{m.platform ?? 'platform'}:</span>{' '}
+                        {typeof m.minDailyBudget === 'number' ? `${formatCurrency(m.minDailyBudget, budgetCurrency)}/day` : 'unavailable'}
+                        {m.source ? ` (${m.source}${m.field ? ` · ${m.field}` : ''})` : ''}
+                        {m.note ? ` — ${m.note}` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             <div className="flex items-start gap-2 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-3 text-caption text-[#166534]">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#65A30D]" />
               <span>{SAFETY_FOOTER}</span>
@@ -649,7 +665,13 @@ export function LaunchPreviewCard({
           className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-6 py-2.5 text-body font-semibold text-white shadow-sm transition hover:bg-[#1D4ED8] disabled:opacity-50"
         >
           <Rocket className="h-4 w-4" />
-          {primaryActionLabel(ask, uiProps, formatCurrency(budgetValue, budgetCurrency), submitting, oneClick)}
+          {primaryActionLabel(
+            ask,
+            uiProps,
+            typeof lifetimeCap === 'number' ? `${formatCurrency(lifetimeCap, budgetCurrency)} total` : formatCurrency(budgetValue, budgetCurrency),
+            submitting,
+            oneClick
+          )}
         </button>
       </div>
     </div>

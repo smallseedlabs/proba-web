@@ -20,7 +20,7 @@ describe('plan/launch card invariants (any destination)', () => {
     expect(primaryActionLabel(ask({ askType: 'plan_approval', costEffect: { proposed: 5 } }), {}, '£5.00', false)).toBe('Approve plan');
     const launchProps = { toolName: 'ads.create_campaign' };
     expect(isLaunchAsk(ask(), launchProps)).toBe(true);
-    expect(primaryActionLabel(ask(), launchProps, '£5.00', false)).toBe('Approve Spend & Launch (£5.00/day)');
+    expect(primaryActionLabel(ask(), launchProps, '£5.00', false)).toBe('Approve Spend & Launch (£5.00)');
     expect(isLaunchAsk(ask({ costEffect: { proposed: 5, currency: 'GBP' } }), {})).toBe(true);
     expect(isLaunchAsk(ask(), {})).toBe(false);
   });
@@ -61,7 +61,7 @@ describe('one-click plan card (what one click stands for)', () => {
   });
   it('labels the button as a launch only in one-click mode on a complete plan card', () => {
     const ask = { askId: 'a', askType: 'action_approval' } as never;
-    expect(primaryActionLabel(ask, { launch, creativeDraft: {} }, '£5', false, true)).toBe('Approve & Launch (£5/day)');
+    expect(primaryActionLabel(ask, { launch, creativeDraft: {} }, '£5', false, true)).toBe('Approve & Launch (£5)');
     expect(primaryActionLabel(ask, { launch, creativeDraft: {} }, '£5', false, false)).toBe('Approve plan');
     expect(primaryActionLabel(ask, { creativeDraft: {} }, '£5', false, true)).toBe('Approve plan');
   });

@@ -82,6 +82,7 @@ export function MagicPromptCanvas({
 }) {
   const { createGoal } = useWorkspace();
   const [urlInput, setUrlInput] = useState('');
+  const [goalTitle, setGoalTitle] = useState('');
   const [budget, setBudget] = useState<number>(25);
   const [currency, setCurrency] = useState<string>(defaultCurrency);
   const [customBudget, setCustomBudget] = useState('');
@@ -137,11 +138,11 @@ export function MagicPromptCanvas({
       return;
     }
     if (isCustom && (!customBudget.trim() || effectiveBudget <= 0 || Number.isNaN(effectiveBudget))) {
-      setError('Enter a daily investment cap greater than 0.');
+      setError('Enter a total budget greater than 0.');
       return;
     }
     if (effectiveBudget <= 0 || Number.isNaN(effectiveBudget)) {
-      setError('Select a daily investment cap.');
+      setError('Select a total budget.');
       return;
     }
     let host = 'your brand';
@@ -153,13 +154,14 @@ export function MagicPromptCanvas({
     onBeforeCreate?.();
     setSubmitting(true);
     const ok = await createGoal({
-      title: `Brand Growth — ${host}`,
+      title: goalTitle.trim() || `Brand Growth — ${host}`,
       totalBudget: effectiveBudget,
       currency,
       landingPageUrl: parsed.url,
     });
     if (ok) {
       setUrlInput('');
+      setGoalTitle('');
       onCreated?.();
     } else {
       setSubmitting(false);
@@ -227,7 +229,7 @@ export function MagicPromptCanvas({
             Grow your brand across social and AI search.
           </h1>
           <p className="mx-auto mt-2.5 max-w-2xl text-body text-slate-600">
-            Enter your brand domain once. Proba creates native Meta &amp; Reddit campaigns, protects your daily cap, and measures how ChatGPT, Gemini &amp; Perplexity recommend you.
+            Enter your brand domain once. Proba creates native Meta &amp; Reddit campaigns, protects your total budget, and measures how ChatGPT, Gemini &amp; Perplexity recommend you.
           </p>
 
           {/* Single Floating Command Bar */}
@@ -257,6 +259,7 @@ export function MagicPromptCanvas({
                   <option value="GBP">£ GBP</option>
                   <option value="USD">$ USD</option>
                   <option value="EUR">€ EUR</option>
+                  <option value="AED">AED</option>
                 </select>
                 {BUDGET_PRESETS.map((opt) => {
                   const active = !isCustom && budget === opt.amount;
@@ -275,7 +278,7 @@ export function MagicPromptCanvas({
                           : 'text-slate-600 hover:bg-white hover:text-[#0F172A]'
                       )}
                     >
-                      {formatCurrency(opt.amount, currency)}/d
+                      {formatCurrency(opt.amount, currency)}
                     </button>
                   );
                 })}
@@ -311,6 +314,16 @@ export function MagicPromptCanvas({
                 {submitting ? 'Building Growth Plan…' : 'Grow My Brand'}
                 <ArrowRight className="h-4 w-4" />
               </button>
+            </div>
+
+            <div className="mt-2.5">
+              <input
+                type="text"
+                value={goalTitle}
+                onChange={(e) => setGoalTitle(e.target.value)}
+                placeholder="Optional goal focus (e.g. Get link clicks to my Instagram Reel, or launch product in UK)"
+                className="h-9 w-full rounded-xl border border-[#E2E8F0] bg-white/90 px-3.5 text-caption text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB] focus:outline-none"
+              />
             </div>
 
             {error && <p className="mt-2.5 text-caption font-medium text-red-600">{error}</p>}
@@ -428,7 +441,7 @@ export function MagicPromptCanvas({
 
                 <span className="inline-flex items-center gap-1">
                   <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  Hard cap {formatCurrency(effectiveBudget || 25, currency)}/day
+                  Total budget {formatCurrency(effectiveBudget || 25, currency)}
                 </span>
               </div>
             </div>
@@ -489,7 +502,7 @@ export function MagicPromptCanvas({
                   </div>
                 </div>
                 <span className="rounded-full border border-[#E2E8F0] bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-                  {formatCurrency(effectiveBudget || 25, currency)}/d
+                  {formatCurrency(effectiveBudget || 25, currency)} total
                 </span>
               </div>
 
@@ -663,7 +676,7 @@ export function MagicPromptCanvas({
                       {goal.title}
                     </div>
                     <div className="mt-0.5 text-[12px] text-slate-500">
-                      {goal.metrics?.budget ? `${formatCurrency(goal.metrics.budget, goal.metrics.currency ?? currency)}/day · ` : ''}
+                      {goal.metrics?.budget ? `${formatCurrency(goal.metrics.budget, goal.metrics.currency ?? currency)} · ` : ''}
                       {formatRelativeTime(goal.updatedAt)}
                     </div>
                   </div>
