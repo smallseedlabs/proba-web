@@ -427,7 +427,8 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
             {launch && (
               <p className="text-caption font-medium text-foreground sm:col-span-2">
                 {formatCurrency(launch.lifetimeBudget, launch.currency)} total · up to{' '}
-                {formatCurrency(launch.dailyBudget, launch.currency)}/day · ends {launch.endDate}
+                {formatCurrency(launch.dailyBudget, launch.currency)}/day · ends{' '}
+                {new Date(launch.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
               </p>
             )}
             {(launch?.cells && launch.cells.length > 0 ? launch.cells : plan.cells) && (
@@ -487,7 +488,7 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
                 {plan.evidence.map((e, idx) => (
                   <li key={`${e.ref ?? 'ev'}-${idx}`}>
                     <span className="font-medium capitalize">{e.decision ?? 'decision'}:</span>{' '}
-                    {e.source === 'example' ? 'past outcome' : e.source === 'research' ? 'research' : e.source ?? 'evidence'}{' '}
+                    {e.source === 'example' ? 'past outcome' : e.source === 'research' ? 'research' : e.source === 'metrics' ? 'live metrics' : e.source ?? 'evidence'}{' '}
                     {e.ref ?? ''}
                     {e.note ? ` (${e.note})` : ''}
                   </li>

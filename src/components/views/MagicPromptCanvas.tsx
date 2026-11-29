@@ -501,7 +501,7 @@ export function MagicPromptCanvas({
                   </div>
                 </div>
                 <span className="rounded-full border border-[#E2E8F0] bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-                  {formatCurrency(effectiveBudget || 25, currency)}/d
+                  {formatCurrency(effectiveBudget || 25, currency)} total
                 </span>
               </div>
 
@@ -675,7 +675,7 @@ export function MagicPromptCanvas({
                       {goal.title}
                     </div>
                     <div className="mt-0.5 text-[12px] text-slate-500">
-                      {goal.metrics?.budget ? `${formatCurrency(goal.metrics.budget, goal.metrics.currency ?? currency)}/day · ` : ''}
+                      {goal.metrics?.budget ? `${formatCurrency(goal.metrics.budget, goal.metrics.currency ?? currency)} · ` : ''}
                       {formatRelativeTime(goal.updatedAt)}
                     </div>
                   </div>
