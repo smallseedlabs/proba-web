@@ -968,10 +968,19 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                             </div>
                           </div>
                           <div className="rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] p-3">
-                            <div className="text-[11px] uppercase tracking-wide text-slate-500">Daily Cap</div>
+                            <div className="text-[11px] uppercase tracking-wide text-slate-500">Total Budget</div>
                             <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#09090B]">
-                              {goalStatus.spend.dailyCap !== null ? formatCurrency(goalStatus.spend.dailyCap, capCurrency) : 'Auto'}
+                              {goalStatus.spend.totalCap !== null
+                                ? formatCurrency(goalStatus.spend.totalCap, capCurrency)
+                                : goalStatus.spend.dailyCap !== null
+                                  ? `${formatCurrency(goalStatus.spend.dailyCap, capCurrency)}/d`
+                                  : 'Auto'}
                             </div>
+                            {goalStatus.spend.totalCap !== null && goalStatus.spend.dailyCap !== null && (
+                              <div className="mt-0.5 text-[10px] text-slate-500">
+                                {formatCurrency(goalStatus.spend.dailyCap, capCurrency)}/d max
+                              </div>
+                            )}
                           </div>
                           <div className="rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] p-3">
                             <div className="text-[11px] uppercase tracking-wide text-slate-500">Impressions</div>
@@ -1083,7 +1092,7 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                                     <div className="mt-2 flex flex-wrap gap-3 border-t border-[#E5E7EB] pt-2 font-mono text-[11px] text-slate-600">
                                       {nm.impressions != null && <span>Impr: {formatNumber(nm.impressions)}</span>}
                                       {nm.clicks != null && <span>Clicks: {formatNumber(nm.clicks)}</span>}
-                                      {nm.spend != null && <span>Spend: {formatCurrency(nm.spend, capCurrency)}</span>}
+                                      {nm.spend != null && <span>Spend: {formatCurrency(nm.spend, c.currency ?? capCurrency)}</span>}
                                     </div>
                                   )}
                                   {c.delivery?.causes && c.delivery.causes.length > 0 && (

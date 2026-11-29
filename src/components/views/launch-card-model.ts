@@ -27,8 +27,8 @@ export function primaryActionLabel(ask: AskPayload | undefined, uiProps: Props, 
   const launch = isLaunchAsk(ask, uiProps);
   const oneClickLaunch = oneClick && !launch && planLaunchOf(uiProps) !== null;
   if (submitting) return launch || oneClickLaunch ? 'Launching…' : 'Approving…';
-  if (oneClickLaunch) return `Approve & Launch (${budgetText}/day)`;
-  return launch ? `Approve Spend & Launch (${budgetText}/day)` : 'Approve plan';
+  if (oneClickLaunch) return `Approve & Launch (${budgetText})`;
+  return launch ? `Approve Spend & Launch (${budgetText})` : 'Approve plan';
 }
 
 /** Daily budget shown on the card: the ask's proposed cost, else the brain's planned daily budget, else the goal's. */

@@ -193,8 +193,8 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
                   Custom
                 </button>
               </div>
-              {autoPreset === 'custom' && (
-                <div className="mt-2 grid grid-cols-[1fr_110px] gap-2">
+              <div className="mt-2 flex items-center gap-2">
+                {autoPreset === 'custom' && (
                   <Input
                     id={ids.budget}
                     type="number"
@@ -203,14 +203,21 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
                     placeholder="Total budget"
                     value={budget}
                     onChange={(e) => setBudget(e.target.value)}
+                    className="flex-1"
                   />
-                  <NativeSelect id={ids.currency} value={currency} onChange={(e) => setCurrency(e.target.value)}>
-                    <option value="USD">USD</option>
-                    <option value="GBP">GBP</option>
-                    <option value="EUR">EUR</option>
-                  </NativeSelect>
-                </div>
-              )}
+                )}
+                <NativeSelect
+                  id={ids.currency}
+                  aria-label="Currency"
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value)}
+                  className="w-[110px]"
+                >
+                  <option value="USD">USD</option>
+                  <option value="GBP">GBP</option>
+                  <option value="EUR">EUR</option>
+                </NativeSelect>
+              </div>
               <FieldError id={ids.budgetError}>{errors.budget}</FieldError>
               <FieldHint id={ids.budgetHint}>
                 This is the most Proba will spend on this goal in total. The brain splits it across days and platforms. Nothing is spent until you approve.

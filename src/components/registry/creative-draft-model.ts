@@ -49,6 +49,11 @@ export interface DraftPlanProps {
   successMetric: string;
   successTarget?: number;
   durationDays?: number;
+  dailyBudget?: number;
+  cells?: Array<{ platform?: string; dailyBudget?: number; stage?: number }>;
+  minimums?: Array<{ platform?: string; source?: string; minDailyBudget?: number; field?: string; note?: string }>;
+  evidence?: Array<{ decision?: string; source?: string; ref?: string; note?: string }>;
+  confidence?: 'low' | 'medium' | 'high' | string;
   reasons?: Record<string, string>;
 }
 
