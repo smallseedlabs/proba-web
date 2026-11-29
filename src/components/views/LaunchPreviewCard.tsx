@@ -665,7 +665,13 @@ export function LaunchPreviewCard({
           className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-6 py-2.5 text-body font-semibold text-white shadow-sm transition hover:bg-[#1D4ED8] disabled:opacity-50"
         >
           <Rocket className="h-4 w-4" />
-          {primaryActionLabel(ask, uiProps, formatCurrency(budgetValue, budgetCurrency), submitting, oneClick)}
+          {primaryActionLabel(
+            ask,
+            uiProps,
+            typeof lifetimeCap === 'number' ? `${formatCurrency(lifetimeCap, budgetCurrency)} total` : formatCurrency(budgetValue, budgetCurrency),
+            submitting,
+            oneClick
+          )}
         </button>
       </div>
     </div>
