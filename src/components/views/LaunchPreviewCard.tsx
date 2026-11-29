@@ -484,7 +484,11 @@ export function LaunchPreviewCard({
               <dt className="text-caption text-slate-500">Budget</dt>
               <dd className="font-mono text-lg font-bold tabular-nums text-[#0B0D12]">
                 {typeof lifetimeCap === 'number'
-                  ? `Total budget ${formatCurrency(lifetimeCap, budgetCurrency)} · up to ${formatCurrency(budgetValue, budgetCurrency)}/day${
+                  ? `Total budget ${formatCurrency(lifetimeCap, budgetCurrency)}${
+                      typeof (planLaunch?.runDays ?? plan.durationDays) === 'number'
+                        ? ` · ${planLaunch?.runDays ?? plan.durationDays} days`
+                        : ''
+                    }${
                       typeof endDate === 'string'
                         ? ` · ends ${new Date(endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
                         : ''
