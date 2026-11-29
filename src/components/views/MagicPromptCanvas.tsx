@@ -259,6 +259,7 @@ export function MagicPromptCanvas({
                   <option value="GBP">£ GBP</option>
                   <option value="USD">$ USD</option>
                   <option value="EUR">€ EUR</option>
+                  <option value="AED">AED</option>
                 </select>
                 {BUDGET_PRESETS.map((opt) => {
                   const active = !isCustom && budget === opt.amount;

@@ -177,7 +177,7 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
                         : 'bg-background text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    {currency === "GBP" ? "£" : currency === "EUR" ? "€" : "$"}{amt} total
+                    {currency === "GBP" ? "£" : currency === "EUR" ? "€" : currency === "AED" ? "AED " : "$"}{amt} total
                   </button>
                 ))}
                 <button
@@ -216,6 +216,7 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
                   <option value="USD">USD</option>
                   <option value="GBP">GBP</option>
                   <option value="EUR">EUR</option>
+                  <option value="AED">AED</option>
                 </NativeSelect>
               </div>
               <FieldError id={ids.budgetError}>{errors.budget}</FieldError>
@@ -271,6 +272,7 @@ export function NewGoalDialog({ open, onClose }: { open: boolean; onClose: () =>
               <option value="USD">USD</option>
               <option value="GBP">GBP</option>
               <option value="EUR">EUR</option>
+              <option value="AED">AED</option>
             </NativeSelect>
           </div>
         </div>
