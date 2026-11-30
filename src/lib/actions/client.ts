@@ -391,6 +391,7 @@ export interface ActionsClient {
     patch: { title?: string; description?: string; tags?: string[]; curationStatus?: 'approved' | 'candidate' | 'do_not_use' }
   ): Promise<CreativeAsset>;
   deleteAsset(id: string): Promise<void>;
+  planGoalAsync?(goalId: string, reason?: string): Promise<{ queued: boolean; streamId: string; goalId: string; threadId: string }>;
 }
 
 /** Plain-language messages for Hub error codes the owner can act on. */
@@ -670,6 +671,20 @@ export class HubActionsClient implements ActionsClient {
     const body = await this.request('GET', `/v1/goals/${encodeURIComponent(goalId)}/costs`, undefined, signal);
     return this.parse(
       z.object({ goalId: z.string(), totalUsd: z.number(), count: z.number() }),
+      body
+    );
+  }
+
+  async planGoalAsync(
+    goalId: string,
+    reason = 'user_consented_async_plan'
+  ): Promise<{ queued: boolean; streamId: string; goalId: string; threadId: string }> {
+    const body = await this.request('POST', `/v1/goals/${encodeURIComponent(goalId)}/plan-async`, {
+      consent: true,
+      reason,
+    });
+    return this.parse(
+      z.object({ queued: z.boolean(), streamId: z.string(), goalId: z.string(), threadId: z.string() }),
       body
     );
   }

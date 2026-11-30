@@ -25,6 +25,7 @@ interface LaunchPreviewCardProps {
   assistantReply?: string | null;
   launchError?: string | null;
   onReply?: (text: string) => Promise<void>;
+  onPlanAsync?: () => Promise<void>;
   isPublishing?: boolean;
   isInstantManaged?: boolean;
   dailyBudget?: number;
@@ -48,6 +49,7 @@ export function LaunchPreviewCard({
   assistantReply = null,
   launchError = null,
   onReply,
+  onPlanAsync,
   isPublishing = false,
   isInstantManaged = false,
   dailyBudget = 20,
@@ -90,6 +92,9 @@ export function LaunchPreviewCard({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [replyText, setReplyText] = useState('');
   const [replyBusy, setReplyBusy] = useState(false);
+  const [asyncBusy, setAsyncBusy] = useState(false);
+  const [asyncQueued, setAsyncQueued] = useState(false);
+  const [asyncError, setAsyncError] = useState<string | null>(null);
 
   useEffect(() => {
     setHeadline(initialHeadline);
@@ -229,6 +234,35 @@ export function LaunchPreviewCard({
                 {replyBusy ? 'Sending…' : 'Send & Continue'}
               </button>
             </form>
+          )}
+          {onPlanAsync && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <div className="text-caption text-slate-600">
+                {asyncQueued
+                  ? 'Queued for background planning — Proba is finishing research and will post your Launch Card here automatically.'
+                  : 'Need Proba to keep researching & planning in the background without waiting here?'}
+              </div>
+              <button
+                type="button"
+                disabled={asyncBusy || asyncQueued}
+                onClick={async () => {
+                  setAsyncBusy(true);
+                  setAsyncError(null);
+                  try {
+                    await onPlanAsync();
+                    setAsyncQueued(true);
+                  } catch (err) {
+                    setAsyncError(err instanceof Error ? err.message : 'Failed to queue background planning');
+                  } finally {
+                    setAsyncBusy(false);
+                  }
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-caption font-semibold text-[#09090B] hover:bg-slate-100 disabled:opacity-50"
+              >
+                {asyncQueued ? 'Queued in Background' : asyncBusy ? 'Queueing…' : 'Process in Background (Consent)'}
+              </button>
+              {asyncError && <div className="w-full text-caption text-red-600">{asyncError}</div>}
+            </div>
           )}
         </div>
       );

@@ -66,11 +66,12 @@ function GoalListItem({ goal, selected, pending }: { goal: GoalView; selected: b
   );
 }
 
-function GoalStats({ goal }: { goal: GoalView }) {
+function GoalStats({ goal, totalBudget }: { goal: GoalView; totalBudget?: number | null }) {
   const m = goal.metrics;
   const stats: Array<[string, string]> = [];
   if (m) {
-    stats.push(['Spend', m.budget ? `${formatCurrency(m.spend, m.currency)} of ${formatCurrency(m.budget, m.currency)}` : formatCurrency(m.spend, m.currency)]);
+    const budgetCap = typeof totalBudget === 'number' && totalBudget > 0 ? totalBudget : m.budget;
+    stats.push(['Spend', budgetCap ? `${formatCurrency(m.spend, m.currency)} of ${formatCurrency(budgetCap, m.currency)}` : formatCurrency(m.spend, m.currency)]);
     stats.push(['Impressions', formatNumber(m.impressions ?? 0, { compact: true })]);
     stats.push(['Clicks', formatNumber(m.clicks ?? 0)]);
     stats.push(['Conversions', formatNumber(m.conversions ?? 0)]);
@@ -91,6 +92,7 @@ function GoalStats({ goal }: { goal: GoalView }) {
 
 function GoalHeader({
   goal,
+  totalBudget,
   status,
   compact,
   hasLiveCampaigns,
@@ -99,6 +101,7 @@ function GoalHeader({
   onToggleCopilot,
 }: {
   goal: GoalView;
+  totalBudget?: number | null;
   status: ReturnType<typeof selectLatestStatus>;
   compact: boolean;
   hasLiveCampaigns: boolean;
@@ -169,7 +172,7 @@ function GoalHeader({
           )}
         </div>
       </div>
-      {detailsOpen && <GoalStats goal={goal} />}
+      {detailsOpen && <GoalStats goal={goal} totalBudget={totalBudget} />}
       {detailsOpen && status && (
         <div className="mt-4">
           <StatusBannerComponent
@@ -689,6 +692,7 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
             {mode === 'controlled' && (
               <GoalHeader
                 goal={selected}
+                totalBudget={goalStatus?.spend.totalCap}
                 status={status}
                 compact={shortViewport}
                 hasLiveCampaigns={hasLiveCampaigns}
@@ -717,6 +721,13 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                         selected.threadId
                           ? async (text) => {
                               await sendMessage(text, selected.threadId!);
+                            }
+                          : undefined
+                      }
+                      onPlanAsync={
+                        selected.goalId && typeof actionsClient?.planGoalAsync === 'function'
+                          ? async () => {
+                              await actionsClient.planGoalAsync!(selected.goalId);
                             }
                           : undefined
                       }
