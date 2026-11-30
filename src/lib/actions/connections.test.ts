@@ -30,4 +30,36 @@ describe('HubActionsClient connections', () => {
     expect(err).toBeInstanceOf(ActionsError);
     expect((err as ActionsError).message).toMatch(/expired or was already used/);
   });
+
+  it('fetches Meta pixels, updates selected pixel, and fetches billing summary', async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const u = String(url);
+      if (init?.method === 'GET' && u.endsWith('/v1/connections/meta/pixels')) {
+        return json(200, { pixels: [{ id: 'px_1', name: 'Main Pixel' }] });
+      }
+      if (init?.method === 'PUT' && u.endsWith('/v1/connections/meta/pixel')) {
+        return json(200, { ok: true });
+      }
+      if (init?.method === 'GET' && u.endsWith('/v1/billing/summary')) {
+        return json(200, {
+          plan: 'Enterprise',
+          currency: 'USD',
+          monthlySpendCap: 10000,
+          dailySpendCap: 500,
+          monthToDateSpend: 1250.5,
+        });
+      }
+      return json(404, { error: 'not_found' });
+    });
+    const c = new HubActionsClient({ apiBaseUrl: 'http://hub.test', token: 't', fetchImpl: fetchImpl as typeof fetch });
+    expect(await c.getMetaPixels()).toEqual([{ id: 'px_1', name: 'Main Pixel' }]);
+    await c.selectMetaPixel('px_1');
+    expect(JSON.parse(String(fetchImpl.mock.calls[1]![1]!.body))).toEqual({ pixelId: 'px_1' });
+    expect(await c.getBillingSummary()).toMatchObject({
+      plan: 'Enterprise',
+      monthlySpendCap: 10000,
+      dailySpendCap: 500,
+      monthToDateSpend: 1250.5,
+    });
+  });
 });

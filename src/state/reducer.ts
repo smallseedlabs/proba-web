@@ -72,6 +72,15 @@ export function workspaceReducer(state: WorkspaceState, action: Action): Workspa
         if (typeof askId === 'string' && askId in decisions && retryable !== false) {
           decisions = { ...decisions };
           delete decisions[askId];
+        } else if (askId === undefined && retryable !== false) {
+          // Clear any in-flight 'submitting' decision if an error arrives without askId so buttons don't stay stuck.
+          const hasSubmitting = Object.values(decisions).some((d) => d.state === 'submitting');
+          if (hasSubmitting) {
+            decisions = { ...decisions };
+            for (const [id, d] of Object.entries(decisions)) {
+              if (d.state === 'submitting') delete decisions[id];
+            }
+          }
         }
       }
       // The Hub is the source of truth for pause / emergency stop: events (live or replayed on

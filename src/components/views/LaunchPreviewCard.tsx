@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Pencil, Rocket, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { AskPayload } from '../../lib/protocol';
-import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, planGrounding, planLaunchOf, primaryActionLabel, targetingLabel } from './launch-card-model';
+import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, formatMinimumField, formatMinimumSource, planGrounding, planLaunchOf, primaryActionLabel, sanitizeCustomerText, targetingLabel } from './launch-card-model';
 import type { IncomingEvent } from '../../lib/transport';
 import { formatCurrency } from '../../lib/utils/format';
 import { cn } from '../../lib/utils/cn';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
+import { Callout } from '../ui/feedback';
 import { RichText } from '../registry/basic';
 
 const THINKING_STEPS = [
@@ -22,6 +23,7 @@ interface LaunchPreviewCardProps {
   ask: AskPayload | undefined;
   status?: { state: string; detail?: string; message?: string } | null;
   assistantReply?: string | null;
+  launchError?: string | null;
   onReply?: (text: string) => Promise<void>;
   isPublishing?: boolean;
   isInstantManaged?: boolean;
@@ -44,6 +46,7 @@ export function LaunchPreviewCard({
   ask,
   status = null,
   assistantReply = null,
+  launchError = null,
   onReply,
   isPublishing = false,
   isInstantManaged = false,
@@ -96,7 +99,7 @@ export function LaunchPreviewCard({
   }, [initialHeadline, initialBody, initialImage]);
 
   useEffect(() => {
-    if (ask || status?.state === 'error') {
+    if (ask || status?.state === 'error' || launchError) {
       setElapsedSec(0);
       return;
     }
@@ -111,11 +114,16 @@ export function LaunchPreviewCard({
       window.clearInterval(stepTimer);
       window.clearInterval(secTimer);
     };
-  }, [ask, status?.state]);
+  }, [ask, status?.state, launchError]);
 
   if (!ask) {
     const liveMessage = status?.message || status?.detail;
-    if (status?.state === 'error' || assistantReply?.startsWith('Error:')) {
+    if (status?.state === 'error' || assistantReply?.startsWith('Error:') || launchError) {
+      const errorText =
+        launchError ||
+        (assistantReply?.startsWith('Error:') ? assistantReply.replace(/^Error:\s*/, '') : undefined) ||
+        liveMessage ||
+        'The agent encountered an error while preparing this campaign.';
       return (
         <div className="rounded-2xl border border-red-200 bg-white p-6 text-[#09090B] shadow-sm">
           <div className="flex items-center justify-between gap-3">
@@ -139,16 +147,9 @@ export function LaunchPreviewCard({
             </div>
           </div>
           <h2 className="mt-3 text-xl font-bold text-[#09090B]">{goalTitle}</h2>
-          <div className="mt-2 rounded-xl border border-red-100 bg-red-50/70 p-3.5 text-body text-red-800">
-            <RichText
-              text={
-                assistantReply?.startsWith('Error:')
-                  ? assistantReply.replace(/^Error:\s*/, '')
-                  : liveMessage || 'The agent encountered an error while preparing this campaign.'
-              }
-              className="text-red-800"
-            />
-          </div>
+          <Callout tone="danger" role="alert" className="mt-3">
+            <span className="font-semibold">Launch failed:</span> {sanitizeCustomerText(errorText)}
+          </Callout>
           {onConnectPlatform && !hasConnectedPlatform && !isInstantManaged && (
             <div className="mt-4 flex flex-wrap gap-2">
               <button
@@ -400,7 +401,14 @@ export function LaunchPreviewCard({
       : typeof uiProps.currency === 'string'
         ? uiProps.currency
         : currency);
-  const lifetimeCap = typeof uiProps.lifetimeBudget === 'number' ? uiProps.lifetimeBudget : planLaunch?.lifetimeBudget;
+  const lifetimeCap = planLaunch?.lifetimeBudget ?? (typeof uiProps.lifetimeBudget === 'number' ? uiProps.lifetimeBudget : undefined);
+  const goalTotalBudget =
+    planLaunch?.goalTotalBudget ??
+    (typeof uiProps.goalTotalBudget === 'number' && Number.isFinite(uiProps.goalTotalBudget) && uiProps.goalTotalBudget > 0
+      ? uiProps.goalTotalBudget
+      : planLaunch?.cappedBelowGoal && typeof dailyBudget === 'number' && typeof lifetimeCap === 'number' && dailyBudget > lifetimeCap
+        ? dailyBudget
+        : undefined);
   const endDate = typeof uiProps.endDate === 'string' ? uiProps.endDate : planLaunch?.endDate;
 
   const destination = cardDestination(uiProps, draft, landingPageUrl);
@@ -449,6 +457,12 @@ export function LaunchPreviewCard({
         )}
       </div>
 
+      {launchError && (
+        <Callout tone="danger" role="alert" className="mt-4">
+          <span className="font-semibold">Launch failed:</span> {sanitizeCustomerText(launchError)}
+        </Callout>
+      )}
+
       <div className="mt-5 grid gap-6 md:grid-cols-2">
         <div className="rounded-xl border border-[#E2E8F0] bg-[#F5F7FA] p-4">
           <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -495,6 +509,11 @@ export function LaunchPreviewCard({
                     }`
                   : `${formatCurrency(budgetValue, budgetCurrency)} / day`}
               </dd>
+              {typeof lifetimeCap === 'number' && typeof goalTotalBudget === 'number' && goalTotalBudget > lifetimeCap && (
+                <p className="mt-1 text-caption text-slate-600">
+                  {formatCurrency(lifetimeCap, budgetCurrency)} planned of {formatCurrency(goalTotalBudget, budgetCurrency)} goal budget
+                </p>
+              )}
             </div>
             {planLaunch && planLaunch.cells.length > 1 && (
               <div>
@@ -536,15 +555,16 @@ export function LaunchPreviewCard({
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-caption">
                 <dt className="font-semibold text-[#0B0D12]">Why Proba chose this</dt>
                 {rationale && (
-                  <dd className="mt-1 text-slate-600">
-                    <RichText text={rationale} className="text-caption text-slate-600" />
+                  <dd className="mt-1 text-slate-600 break-words">
+                    <RichText text={sanitizeCustomerText(rationale)} className="text-caption text-slate-600" />
                   </dd>
                 )}
                 {planReasons.length > 0 && (
-                  <ul className="mt-1.5 space-y-1 text-[12px] text-slate-600">
+                  <ul className="mt-1.5 space-y-1 text-[12px] text-slate-600 break-words">
                     {planReasons.map((r) => (
                       <li key={r.key}>
-                        <span className="font-semibold capitalize text-[#0B0D12]">{r.key}:</span> {r.reason}
+                        <span className="font-semibold capitalize text-[#0B0D12]">{r.key.replace(/_/g, ' ')}:</span>{' '}
+                        {sanitizeCustomerText(r.reason)}
                       </li>
                     ))}
                   </ul>
@@ -553,25 +573,30 @@ export function LaunchPreviewCard({
             )}
             {(grounding.confidence || grounding.evidence.length > 0) && (
               <div className="rounded-xl border border-[#E2E8F0] bg-white p-3 text-caption">
-                <dt className="flex items-center gap-2 font-semibold text-[#0B0D12]">
+                <dt className="flex flex-wrap items-center gap-2 font-semibold text-[#0B0D12]">
                   Evidence behind this plan
-                  {grounding.confidence && (
-                    <Badge tone={grounding.confidence === 'high' ? 'success' : grounding.confidence === 'medium' ? 'neutral' : 'warning'}>
-                      Confidence: {grounding.confidence}
+                  {grounding.confidence && grounding.confidence !== 'low' && (
+                    <Badge tone={grounding.confidence === 'high' ? 'success' : 'neutral'}>
+                      {grounding.confidence === 'high' ? 'Strong evidence' : 'Moderate evidence'}
                     </Badge>
                   )}
                 </dt>
                 {grounding.evidence.length === 0 ? (
                   <dd className="mt-1 text-slate-600">No past examples or research matched this goal yet, so this is a first test.</dd>
                 ) : (
-                  <ul className="mt-1.5 space-y-1 text-[12px] text-slate-600">
-                    {grounding.evidence.map((e, i) => (
-                      <li key={`${e.ref}-${i}`}>
-                        <span className="font-semibold capitalize text-[#0B0D12]">{e.decision}:</span>{' '}
-                        {e.source === 'example' ? 'past outcome' : e.source === 'research' ? 'research' : 'live metrics'} {e.ref}
-                        {e.note ? ` (${e.note})` : ''}
-                      </li>
-                    ))}
+                  <ul className="mt-1.5 space-y-1 text-[12px] text-slate-600 break-words">
+                    {grounding.evidence.map((e, i) => {
+                      const cleanRef = sanitizeCustomerText(e.ref);
+                      const cleanNote = e.note ? sanitizeCustomerText(e.note) : '';
+                      return (
+                        <li key={`${e.ref}-${i}`}>
+                          <span className="font-semibold capitalize text-[#0B0D12]">{e.decision.replace(/_/g, ' ')}:</span>{' '}
+                          {e.source === 'example' ? 'past outcome' : e.source === 'research' ? 'research' : 'live metrics'}
+                          {cleanRef ? ` ${cleanRef}` : ''}
+                          {cleanNote ? ` (${cleanNote})` : ''}
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>
@@ -580,15 +605,21 @@ export function LaunchPreviewCard({
               ((plan as { minimums: Array<{ platform?: string; source?: string; minDailyBudget?: number; field?: string; note?: string }> }).minimums.length > 0) && (
                 <div className="rounded-xl border border-[#E2E8F0] bg-white p-3 text-caption">
                   <dt className="font-semibold text-[#0B0D12]">Platform minimums</dt>
-                  <ul className="mt-1.5 space-y-1 text-[12px] text-slate-600">
-                    {(plan as { minimums: Array<{ platform?: string; source?: string; minDailyBudget?: number; field?: string; note?: string }> }).minimums.map((m, i) => (
-                      <li key={`${m.platform ?? 'plat'}-${i}`}>
-                        <span className="font-semibold capitalize text-[#0B0D12]">{m.platform ?? 'platform'}:</span>{' '}
-                        {typeof m.minDailyBudget === 'number' ? `${formatCurrency(m.minDailyBudget, budgetCurrency)}/day` : 'unavailable'}
-                        {m.source ? ` (${m.source}${m.field ? ` · ${m.field}` : ''})` : ''}
-                        {m.note ? ` — ${m.note}` : ''}
-                      </li>
-                    ))}
+                  <ul className="mt-1.5 space-y-1 text-[12px] text-slate-600 break-words">
+                    {(plan as { minimums: Array<{ platform?: string; source?: string; minDailyBudget?: number; field?: string; note?: string }> }).minimums.map((m, i) => {
+                      const sourceLabel = formatMinimumSource(m.source, m.platform);
+                      const fieldLabel = formatMinimumField(m.field);
+                      const metaParts = [sourceLabel, fieldLabel].filter(Boolean);
+                      const cleanNote = m.note ? sanitizeCustomerText(m.note) : '';
+                      return (
+                        <li key={`${m.platform ?? 'plat'}-${i}`}>
+                          <span className="font-semibold capitalize text-[#0B0D12]">{m.platform ?? 'platform'}:</span>{' '}
+                          {typeof m.minDailyBudget === 'number' ? `${formatCurrency(m.minDailyBudget, budgetCurrency)}/day` : 'unavailable'}
+                          {metaParts.length > 0 ? ` (${metaParts.join(' · ')})` : ''}
+                          {cleanNote ? ` — ${cleanNote}` : ''}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               )}

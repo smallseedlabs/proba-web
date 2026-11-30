@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Plug, Sparkles } from 'lucide-react';
-import { ActionsError, type ConnectionsState, type PlatformConnection } from '../../lib/actions/client';
+import { ExternalLink, Plug, Sparkles } from 'lucide-react';
+import { ActionsError, type ConnectionsState, type MetaPixel, type PlatformConnection } from '../../lib/actions/client';
 import { takePendingOAuthCallback } from '../../lib/connections/callback';
 import { getPlatformSpec } from '../../lib/platforms/registry';
 import { formatDateTime } from '../../lib/utils/format';
@@ -22,6 +22,44 @@ const STATUS: Record<PlatformConnection['status'], { label: string; tone: Tone }
   connected: { label: 'Connected', tone: 'success' },
   needs_reconnect: { label: 'Reconnect needed', tone: 'danger' },
 };
+
+const META_BILLING_URL = 'https://business.facebook.com/billing_hub/accounts';
+
+const META_ACCOUNT_STATUS_LABELS: Record<string, string> = {
+  '1': 'Active',
+  ACTIVE: 'Active',
+  '2': 'Disabled',
+  DISABLED: 'Disabled',
+  '3': 'Unsettled',
+  UNSETTLED: 'Unsettled',
+  '7': 'Pending risk review',
+  PENDING_RISK_REVIEW: 'Pending risk review',
+  '8': 'Pending settlement',
+  PENDING_SETTLEMENT: 'Pending settlement',
+  '9': 'In grace period',
+  IN_GRACE_PERIOD: 'In grace period',
+  '100': 'Pending closure',
+  PENDING_CLOSURE: 'Pending closure',
+  '101': 'Closed',
+  CLOSED: 'Closed',
+};
+
+function formatMetaAccountStatus(status: number | string): string {
+  return META_ACCOUNT_STATUS_LABELS[String(status).toUpperCase()] ?? String(status);
+}
+
+function resolveAccountBilling(connection: PlatformConnection): {
+  billingReady: boolean | undefined;
+  accountStatus: number | string | null | undefined;
+} {
+  const selected = connection.accountId
+    ? connection.accounts?.find((a) => a.id === connection.accountId)
+    : undefined;
+  return {
+    billingReady: connection.billingReady ?? selected?.billingReady,
+    accountStatus: connection.account_status ?? selected?.account_status,
+  };
+}
 
 function errorText(error: unknown): string {
   return error instanceof ActionsError ? error.message : 'Something went wrong. Try again.';
@@ -54,7 +92,8 @@ function AccountPicker({
             <option key={a.id} value={a.id}>
               {a.name} ({a.id}
               {a.currency ? `, ${a.currency}` : ''}
-              {a.businessName ? `, ${a.businessName}` : ''})
+              {a.businessName ? `, ${a.businessName}` : ''}
+              {a.billingReady === false ? ', Billing issue' : ''})
             </option>
           ))}
         </NativeSelect>
@@ -66,24 +105,78 @@ function AccountPicker({
   );
 }
 
+function MetaPixelPicker({
+  connection,
+  pixels,
+  busy,
+  onSelectPixel,
+}: {
+  connection: PlatformConnection;
+  pixels: MetaPixel[];
+  busy: boolean;
+  onSelectPixel?: (pixelId: string | null) => void;
+}) {
+  const id = useId();
+  const [choice, setChoice] = useState(connection.pixelId ?? '');
+
+  useEffect(() => {
+    setChoice(connection.pixelId ?? '');
+  }, [connection.pixelId]);
+
+  if (pixels.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <div className="min-w-[16rem] flex-1">
+        <Label htmlFor={`${id}-pixel`}>Conversion pixel (optional)</Label>
+        <NativeSelect id={`${id}-pixel`} value={choice} onChange={(e) => setChoice(e.target.value)}>
+          <option value="">None (no pixel tracking)</option>
+          {pixels.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name} ({p.id})
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+      {onSelectPixel && (
+        <Button
+          size="sm"
+          variant="outline"
+          loading={busy}
+          disabled={choice === (connection.pixelId ?? '')}
+          onClick={() => onSelectPixel(choice || null)}
+        >
+          Save pixel
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function ProviderCard({
   connection,
   enabled,
   busy,
+  pixels,
   onConnect,
   onSelect,
+  onSelectPixel,
   onDisconnect,
 }: {
   connection: PlatformConnection;
   enabled: boolean;
   busy: string | null;
+  pixels?: MetaPixel[];
   onConnect: () => void;
   onSelect: (accountId: string) => void;
+  onSelectPixel?: (pixelId: string | null) => void;
   onDisconnect: () => void;
 }) {
   const live = enabled && connection.available;
   const status = STATUS[connection.status];
   const connected = connection.status !== 'not_connected';
+  const { billingReady, accountStatus } = resolveAccountBilling(connection);
+  const showBillingBadge = connection.status === 'connected' && (billingReady !== undefined || accountStatus != null);
   return (
     <Card>
       <CardHeader
@@ -102,6 +195,20 @@ function ProviderCard({
           <Badge tone={enabled ? status.tone : 'neutral'} dot>
             {enabled ? status.label : 'Coming soon'}
           </Badge>
+          {showBillingBadge && (
+            billingReady !== undefined ? (
+              <Badge tone={billingReady ? 'success' : 'warning'} dot>
+                {billingReady ? 'Billing ready' : 'Billing issue'}
+              </Badge>
+            ) : (
+              <Badge tone={accountStatus === 1 || String(accountStatus).toUpperCase() === 'ACTIVE' ? 'success' : 'warning'} dot>
+                {formatMetaAccountStatus(accountStatus!)}
+              </Badge>
+            )
+          )}
+          {showBillingBadge && billingReady !== undefined && accountStatus != null && (
+            <Badge tone="neutral">{formatMetaAccountStatus(accountStatus)}</Badge>
+          )}
           {connection.accountId && (
             <span className="text-body text-muted-foreground">
               Account: {connection.accountName ? `${connection.accountName} (${connection.accountId})` : connection.accountId}
@@ -111,11 +218,36 @@ function ProviderCard({
             <span className="text-caption text-muted-foreground">Connected {formatDateTime(connection.connectedAt)}</span>
           )}
         </div>
+        {connection.status === 'connected' && billingReady === false && (
+          <Callout tone="warning" title="Meta billing setup required">
+            <p>
+              This ad account is not ready to run ads
+              {accountStatus != null ? ` (${formatMetaAccountStatus(accountStatus)})` : ''}. Add or verify a payment method in Meta Billing before launching campaigns.
+            </p>
+            <a
+              href={META_BILLING_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1.5 inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2 hover:text-primary"
+            >
+              Open Meta Billing
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </Callout>
+        )}
         {connection.status === 'needs_reconnect' && (
           <Callout tone="danger">The platform stopped accepting this login. Reconnect to resume campaign actions and reviews.</Callout>
         )}
         {live && (connection.status === 'pending_account' || (connection.status === 'connected' && (connection.accounts?.length ?? 0) > 1)) && (
           <AccountPicker connection={connection} busy={busy === 'select'} onSelect={onSelect} />
+        )}
+        {live && connection.provider === 'meta' && connection.status === 'connected' && pixels && pixels.length > 0 && (
+          <MetaPixelPicker
+            connection={connection}
+            pixels={pixels}
+            busy={busy === 'pixel'}
+            onSelectPixel={onSelectPixel}
+          />
         )}
         {live && (
           <div className="flex flex-wrap gap-2">
@@ -143,7 +275,34 @@ export function MarketingView() {
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState<{ provider: string; op: string } | null>(null);
   const [confirm, setConfirm] = useState<PlatformConnection | null>(null);
+  const [metaPixels, setMetaPixels] = useState<MetaPixel[]>([]);
   const callbackHandled = useRef(false);
+
+  const metaConnection = state?.connections.find((c) => c.provider === 'meta');
+  const metaConnected = metaConnection?.status === 'connected';
+  const metaAccountId = metaConnection?.accountId ?? null;
+
+  useEffect(() => {
+    if (!client?.getMetaPixels || !metaConnected) {
+      setMetaPixels([]);
+      return;
+    }
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const pixels = await client.getMetaPixels!(controller.signal);
+        if (!controller.signal.aborted) {
+          setMetaPixels(pixels);
+        }
+      } catch {
+        // Fail open: pixel tracking is optional and should never block MarketingView.
+        if (!controller.signal.aborted) {
+          setMetaPixels([]);
+        }
+      }
+    })();
+    return () => controller.abort();
+  }, [client, metaConnected, metaAccountId]);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -258,6 +417,7 @@ export function MarketingView() {
                 connection={connection}
                 enabled={state.enabled && ENABLED_PROVIDERS.has(connection.provider)}
                 busy={busy?.provider === connection.provider ? busy.op : null}
+                pixels={connection.provider === 'meta' ? metaPixels : undefined}
                 onConnect={() => void connect(connection.provider)}
                 onSelect={(accountId) =>
                   void run(
@@ -266,6 +426,17 @@ export function MarketingView() {
                     () => client!.selectConnectionAccount(connection.provider, accountId),
                     `${connection.displayName} will use ad account ${accountId}.`
                   )
+                }
+                onSelectPixel={
+                  connection.provider === 'meta' && client?.selectMetaPixel
+                    ? (pixelId) =>
+                        void run(
+                          connection.provider,
+                          'pixel',
+                          () => client.selectMetaPixel!(pixelId),
+                          pixelId ? `Meta conversion pixel ${pixelId} saved.` : 'Meta conversion pixel cleared.'
+                        )
+                    : undefined
                 }
                 onDisconnect={() => setConfirm(connection)}
               />

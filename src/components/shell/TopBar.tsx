@@ -159,34 +159,30 @@ export function TopBar({
             </button>
           </div>
         )}
-        {!isAuto && (
-          <>
-            <ConnectionIndicator status={connection} />
-            <Button
-              variant="outline"
-              onClick={onPauseToggle}
-              loading={pendingControl === 'pause' || pendingControl === 'resume'}
-              aria-label={paused ? 'Resume all activity' : 'Pause all activity'}
-            >
-              {pendingControl !== 'pause' && pendingControl !== 'resume' &&
-                (paused ? <CirclePlay className="h-4 w-4" aria-hidden="true" /> : <CirclePause className="h-4 w-4" aria-hidden="true" />)}
-              <span className="hidden lg:inline">{paused ? 'Resume all' : 'Pause all'}</span>
-            </Button>
-            <Button
-              variant="danger"
-              onClick={onEmergencyStop}
-              disabled={operations === 'stopped'}
-              loading={pendingControl === 'kill'}
-              aria-label="Emergency stop: halt all campaigns"
-              aria-haspopup="dialog"
-            >
-              {pendingControl !== 'kill' && <OctagonX className="h-4 w-4" aria-hidden="true" />}
-              <span className="hidden lg:inline">Emergency stop</span>
-            </Button>
+        {!isAuto && <ConnectionIndicator status={connection} />}
+        <Button
+          variant="outline"
+          onClick={onPauseToggle}
+          loading={pendingControl === 'pause' || pendingControl === 'resume'}
+          aria-label={paused ? 'Resume all activity' : 'Pause all activity'}
+        >
+          {pendingControl !== 'pause' && pendingControl !== 'resume' &&
+            (paused ? <CirclePlay className="h-4 w-4" aria-hidden="true" /> : <CirclePause className="h-4 w-4" aria-hidden="true" />)}
+          <span className="hidden lg:inline">{paused ? 'Resume all' : 'Pause all'}</span>
+        </Button>
+        <Button
+          variant="danger"
+          onClick={onEmergencyStop}
+          disabled={operations === 'stopped'}
+          loading={pendingControl === 'kill'}
+          aria-label="Emergency stop: halt all campaigns"
+          aria-haspopup="dialog"
+        >
+          {pendingControl !== 'kill' && <OctagonX className="h-4 w-4" aria-hidden="true" />}
+          <span className="hidden lg:inline">Emergency stop</span>
+        </Button>
 
-            <div className="mx-1 hidden h-6 w-px bg-border md:block" aria-hidden="true" />
-          </>
-        )}
+        <div className="mx-1 hidden h-6 w-px bg-border md:block" aria-hidden="true" />
 
         <Menu
           menuLabel="Account"
