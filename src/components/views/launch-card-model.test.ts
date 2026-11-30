@@ -76,10 +76,18 @@ describe('one-click plan card (what one click stands for)', () => {
 });
 
 describe('customer-facing text sanitization and goalTotalBudget', () => {
-  it('strips internal ast_ and hub.task: tokens and formats Meta API minimum fields', () => {
+  it('strips internal ast_, hub.task:, proba-audit:, citation tags, and raw cap strings; formats Meta/Reddit API fields', () => {
     expect(sanitizeCustomerText('past outcome ast_550e8400-e29b-41d4-a716-446655440000')).toBe('past outcome');
     expect(sanitizeCustomerText('research hub.task:550e8400-e29b-41d4-a716-446655440000 (landing page)')).toBe('research (landing page)');
+    expect(sanitizeCustomerText('checked proba-audit:550e8400-e29b-41d4-a716-446655440000')).toBe('checked');
     expect(sanitizeCustomerText('claim text (ast_1234567890)')).toBe('claim text');
+    expect(sanitizeCustomerText('Based on research f1 and research brand-1 (f1) (f1, brand-1)')).toBe('Based on research and research');
+    expect(sanitizeCustomerText('Checked ads.platform_minimums:meta and ads.platform_minimums:reddit via GET /act_123456789/minimum_budgets')).toBe(
+      'Checked Meta platform minimums and Reddit platform minimums via Meta minimum budgets API'
+    );
+    expect(sanitizeCustomerText('Goal caps are 1.42/day and 10 total GBP; Meta requires at least £7.56/day.')).toBe(
+      'Meta requires at least £7.56/day.'
+    );
     expect(formatMinimumSource('platform_api', 'meta')).toBe('Meta API');
     expect(formatMinimumSource('platform_api', 'reddit')).toBe('Reddit API');
     expect(formatMinimumField('min_daily_budget_high_freq')).toBe('Meta click-delivery minimum');

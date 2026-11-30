@@ -618,4 +618,74 @@ describe('GoalsView header', () => {
     expect(screen.getByText(/Budget rebalanced:/i)).toBeInTheDocument();
     expect(screen.getByText(/Current allocation: Meta £20(\.00)?\/d/i)).toBeInTheDocument();
   });
+
+  it('shows total goal budget in the top KPI Spend metric instead of derived daily budget when totalCap > 0', async () => {
+    mockMatchMedia(false);
+    const events: IncomingEvent[] = [
+      {
+        kind: 'event',
+        seq: 1,
+        type: 'goal_updated',
+        threadId: 't_total_cap',
+        at: '2026-11-30T00:00:00Z',
+        payload: { goalId: 'g_total_cap', status: 'active', progress: { completed: 0, total: 4 } },
+        ui: {
+          component: 'goal_summary',
+          version: '1.0.0',
+          props: {
+            title: 'Total budget goal',
+            progress: 0,
+            metrics: { spend: 0, budget: 1.42, currency: 'GBP', impressions: 0, clicks: 0, conversions: 0 },
+          },
+        },
+        fallbackText: 'Total budget goal',
+      },
+    ];
+    const getGoalStatus = vi.fn().mockResolvedValue({
+      goal: { id: 'g_total_cap', title: 'Total budget goal', status: 'active' },
+      plan: null,
+      now: { state: 'no_campaign', campaigns: [], pendingProposals: 0 },
+      next: null,
+      spend: { spent: 0, dailyCap: 1.42, totalCap: 10, currency: 'GBP' },
+      progress: { metric: null, target: null, actual: null, checkpointsDone: [] },
+      decisions: [],
+    });
+    const transport: TransportClient = {
+      status: 'open',
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      sendCommand: vi.fn(),
+      subscribe: (l) => {
+        events.forEach((e) => l(e));
+        return () => {};
+      },
+      onStatusChange: () => () => {},
+    };
+
+    const actionsClient = {
+      getGoalStatus,
+      getCreative: vi.fn().mockResolvedValue(null),
+      listConnections: vi.fn().mockResolvedValue({ connections: [] }),
+    } as never;
+
+    render(
+      <ToastProvider>
+        <UIModeProvider>
+          <ActionsProvider client={actionsClient}>
+            <AnalyticsProvider client={{ getSummary: vi.fn().mockResolvedValue({ granularity: 'day', series: [] }) }}>
+              <WorkspaceProvider transport={transport} onSessionExpired={vi.fn()}>
+                <GoalsView selectedId="g_total_cap" session={SESSION} />
+              </WorkspaceProvider>
+            </AnalyticsProvider>
+          </ActionsProvider>
+        </UIModeProvider>
+      </ToastProvider>
+    );
+
+    await waitFor(() => {
+      const spendDd = screen.getByText('Spend').nextElementSibling;
+      expect(spendDd?.textContent).toMatch(/£0(\.00)? of £10(\.00)?/);
+      expect(spendDd?.textContent).not.toMatch(/£1\.42/);
+    });
+  });
 });
