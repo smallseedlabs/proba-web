@@ -196,7 +196,7 @@ export function LaunchPreviewCard({
           </div>
           <h2 className="text-xl font-bold text-[#09090B]">{goalTitle}</h2>
           <div className="rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] p-4 text-body text-slate-700 leading-relaxed">
-            <RichText text={assistantReply} className="text-slate-700" />
+            <RichText text={sanitizeCustomerText(assistantReply)} className="text-slate-700" />
           </div>
           {onReply && (
             <form

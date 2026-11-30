@@ -163,12 +163,24 @@ export function sanitizeCustomerText(text: string): string {
   return text
     .replace(/\bmin_daily_budget_high_freq\b/g, 'Meta click-delivery minimum')
     .replace(/\bmin_daily_budget_imp\b/g, 'Meta impressions minimum')
+    .replace(/\bnot_exposed_by_platform_api\b/g, 'not exposed by platform API')
     .replace(/\bplatform_api\b/g, 'Meta API')
-    .replace(/\bhub\.task:[a-zA-Z0-9_.-]+\b/g, '')
+    .replace(/\bads\.platform_minimums:meta\b/gi, 'Meta platform minimums')
+    .replace(/\bads\.platform_minimums:reddit\b/gi, 'Reddit platform minimums')
+    .replace(/\bads\.platform_minimums(?::[a-zA-Z0-9_-]+)?\b/gi, 'platform minimums')
+    .replace(/\bplan\.minimums\b/g, 'platform minimums')
+    .replace(/\bOUTCOME_TRAFFIC\b/g, 'Traffic')
+    .replace(/\bLINK_CLICKS\b/g, 'Link Clicks')
+    .replace(/(?:\bGET\s+)?\/(?:v\d+\.\d+\/)?act_[a-zA-Z0-9_-]+\/minimum_budgets\b/gi, 'Meta minimum budgets API')
+    .replace(/\b(?:hub\.task|proba-audit):[a-zA-Z0-9_.-]+\b/g, '')
     .replace(/\bast_[a-zA-Z0-9_-]{6,}\b/g, '')
+    .replace(/\bfindings?\s+(?:`?f\d+`?|f\d+)(?:\s*(?:and|,)\s*`?brand-\d+`?)*/gi, 'page research')
+    .replace(/\bresearch\s+(?:f\d+|brand-\d+)(?:\s*,\s*(?:f\d+|brand-\d+))*\b/gi, 'research')
+    .replace(/\(\s*(?:f\d+|brand-\d+)(?:\s*,\s*(?:f\d+|brand-\d+))*\s*\)/gi, '')
+    .replace(/\bGoal caps are [\d.]+\/day and [\d.]+ total [A-Z]{3}[;,.]?\s*/gi, '')
     .replace(/\(\s*\)/g, '')
-    .replace(/\s{2,}/g, ' ')
-    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/[^\S\n]{2,}/g, ' ')
+    .replace(/[^\S\n]+([,.;:!?])/g, '$1')
     .trim();
 }
 
