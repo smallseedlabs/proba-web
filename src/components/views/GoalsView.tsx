@@ -7,7 +7,7 @@ import { routeHref } from '../../lib/router';
 import { cn } from '../../lib/utils/cn';
 import { SHORT_VIEWPORT_QUERY, useMediaQuery } from '../../lib/utils/useMediaQuery';
 import { formatCurrency, formatNumber, formatRelativeTime } from '../../lib/utils/format';
-import { askPayload, selectLatestStatus, type GoalView } from '../../state/selectors';
+import { askPayload, selectLatestStatus, selectLatestThreadError, type GoalView } from '../../state/selectors';
 import { buildResearchAnswerPayload, researchAnswerCommand } from '../../lib/research';
 import { useActionsClient } from '../../state/actions';
 import { useGoals, useOpenAsks } from '../../state/hooks';
@@ -17,16 +17,17 @@ import { GoalStatusBadge } from '../registry/cards';
 import { StatusBannerComponent } from '../registry/basic';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
-import { EmptyState, Skeleton } from '../ui/feedback';
+import { Callout, EmptyState, Skeleton } from '../ui/feedback';
 import { AnalyticsCharts } from './AnalyticsCharts';
 import { DecisionInbox } from './DecisionInbox';
 import { Composer, ThreadView } from './Thread';
 import { NewGoalDialog } from './NewGoalDialog';
 import { GoalStatusPanel } from './GoalStatusPanel';
 import { GeoVisibilityPanel } from './GeoVisibilityPanel';
-import { goalLandingPageUrlFromAsks, oneClickBinding, planLaunchOf } from './launch-card-model';
+import { goalLandingPageUrlFromAsks, oneClickBinding, planLaunchOf, sanitizeCustomerText } from './launch-card-model';
 import { LaunchPreviewCard } from './LaunchPreviewCard';
 import { MagicPromptCanvas } from './MagicPromptCanvas';
+import { summarizePlatformLaunch } from './platform-status-model';
 
 function GoalListItem({ goal, selected, pending }: { goal: GoalView; selected: boolean; pending: number }) {
   return (
@@ -65,11 +66,12 @@ function GoalListItem({ goal, selected, pending }: { goal: GoalView; selected: b
   );
 }
 
-function GoalStats({ goal }: { goal: GoalView }) {
+function GoalStats({ goal, totalBudget }: { goal: GoalView; totalBudget?: number | null }) {
   const m = goal.metrics;
   const stats: Array<[string, string]> = [];
   if (m) {
-    stats.push(['Spend', m.budget ? `${formatCurrency(m.spend, m.currency)} of ${formatCurrency(m.budget, m.currency)}` : formatCurrency(m.spend, m.currency)]);
+    const budgetCap = typeof totalBudget === 'number' && totalBudget > 0 ? totalBudget : m.budget;
+    stats.push(['Spend', budgetCap ? `${formatCurrency(m.spend, m.currency)} of ${formatCurrency(budgetCap, m.currency)}` : formatCurrency(m.spend, m.currency)]);
     stats.push(['Impressions', formatNumber(m.impressions ?? 0, { compact: true })]);
     stats.push(['Clicks', formatNumber(m.clicks ?? 0)]);
     stats.push(['Conversions', formatNumber(m.conversions ?? 0)]);
@@ -90,6 +92,7 @@ function GoalStats({ goal }: { goal: GoalView }) {
 
 function GoalHeader({
   goal,
+  totalBudget,
   status,
   compact,
   hasLiveCampaigns,
@@ -98,6 +101,7 @@ function GoalHeader({
   onToggleCopilot,
 }: {
   goal: GoalView;
+  totalBudget?: number | null;
   status: ReturnType<typeof selectLatestStatus>;
   compact: boolean;
   hasLiveCampaigns: boolean;
@@ -168,7 +172,7 @@ function GoalHeader({
           )}
         </div>
       </div>
-      {detailsOpen && <GoalStats goal={goal} />}
+      {detailsOpen && <GoalStats goal={goal} totalBudget={totalBudget} />}
       {detailsOpen && status && (
         <div className="mt-4">
           <StatusBannerComponent
@@ -428,6 +432,23 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
     }
     return null;
   }, [state.events, selected?.threadId]);
+  const latestError = useMemo(
+    () => (selected?.threadId ? selectLatestThreadError(state.events, selected.threadId) : null),
+    [state.events, selected?.threadId]
+  );
+
+  useEffect(() => {
+    if (!latestError || !selected?.goalId) return;
+    setLaunchingAuto(false);
+    if (launchedGoalIdsRef.current.has(selected.goalId)) {
+      launchedGoalIdsRef.current.delete(selected.goalId);
+      try {
+        window.sessionStorage.setItem('proba.launchedGoalIds', JSON.stringify([...launchedGoalIdsRef.current]));
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [latestError, selected?.goalId]);
 
   // AI-native default: in Auto Mode keep Co-pilot collapsed so LaunchPreviewCard / Command Center stays clean;
   // in Controlled Mode open Co-pilot when pre-launch or when asks are pending.
@@ -671,6 +692,7 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
             {mode === 'controlled' && (
               <GoalHeader
                 goal={selected}
+                totalBudget={goalStatus?.spend.totalCap}
                 status={status}
                 compact={shortViewport}
                 hasLiveCampaigns={hasLiveCampaigns}
@@ -682,6 +704,11 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
             <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
               <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-6 md:px-6">
                 <div className={cn('mx-auto w-full min-w-0 space-y-5', mode === 'auto' ? 'max-w-[1600px]' : 'max-w-4xl')}>
+                  {latestError && (mode === 'controlled' || hasLiveCampaigns) && (
+                    <Callout tone="danger" role="alert">
+                      <span className="font-semibold">Launch failed:</span> {sanitizeCustomerText(latestError.message)}
+                    </Callout>
+                  )}
                   {mode === 'auto' && !hasLiveCampaigns && (
                     <LaunchPreviewCard
                       goalTitle={selected.title}
@@ -689,10 +716,18 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                       ask={launchAsk}
                       status={status}
                       assistantReply={latestAssistantMessage}
+                      launchError={latestError?.message ?? null}
                       onReply={
                         selected.threadId
                           ? async (text) => {
                               await sendMessage(text, selected.threadId!);
+                            }
+                          : undefined
+                      }
+                      onPlanAsync={
+                        selected.goalId && typeof actionsClient?.planGoalAsync === 'function'
+                          ? async () => {
+                              await actionsClient.planGoalAsync!(selected.goalId);
                             }
                           : undefined
                       }
@@ -703,6 +738,7 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                         selected &&
                           launchedGoalIdsRef.current.has(selected.goalId) &&
                           !launchAsk &&
+                          !latestError &&
                           status?.state !== 'error' &&
                           !latestAssistantMessage?.startsWith('Error:')
                       )}
@@ -1047,63 +1083,96 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
 
                         {/* Col 2 (4 cols): Platform Delivery & Decisions */}
                         <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm space-y-4 lg:col-span-4">
-                          <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3">
-                            <h3 className="text-body font-semibold text-[#09090B]">
-                              Platform Ads ({goalStatus.now.campaigns.length})
-                            </h3>
-                          </div>
-                          <ul className="space-y-2.5">
-                            {goalStatus.now.campaigns.map((c) => {
-                              const nm = c.delivery?.nativeMetrics;
-                              return (
-                                <li key={c.probaCampaignId} className="rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] p-3 text-caption">
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div className="flex flex-wrap items-center gap-2 min-w-0">
-                                      <span className={cn(
-                                        'rounded px-1.5 py-0.5 text-[10px] font-bold uppercase',
-                                        c.platform === 'meta' ? 'bg-blue-50 text-blue-700' : 'bg-orange-50 text-orange-700'
-                                      )}>
-                                        {c.platform}
+                          {(() => {
+                            const platformSummary = summarizePlatformLaunch(goalStatus);
+                            const campaignByPlatform = new Map(
+                              goalStatus.now.campaigns.map((c) => [c.platform.toLowerCase(), c])
+                            );
+                            const activeAllocations = platformSummary.outcomes
+                              .filter((o) => o.status !== 'not_submitted' && o.status !== 'refused' && o.dailyBudget != null)
+                              .map((o) => `${o.displayName} ${formatCurrency(o.dailyBudget!, o.currency ?? capCurrency)}/d`);
+                            return (
+                              <>
+                                <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3">
+                                  <h3 className="text-body font-semibold text-[#09090B]">
+                                    Platform Ads ({platformSummary.outcomes.length || goalStatus.now.campaigns.length})
+                                  </h3>
+                                </div>
+                                {platformSummary.rebalanced && (
+                                  <Callout tone="warning" className="text-caption">
+                                    <span className="font-semibold">Budget rebalanced:</span>{' '}
+                                    {platformSummary.rebalanceReason
+                                      ? sanitizeCustomerText(platformSummary.rebalanceReason)
+                                      : 'Budget was reallocated across active platforms.'}
+                                    {activeAllocations.length > 0 && (
+                                      <span className="mt-1 block font-mono text-[11px] text-foreground/80">
+                                        Current allocation: {activeAllocations.join(' · ')}
                                       </span>
-                                      {c.campaignName && (
-                                        <span className="truncate font-semibold text-[#09090B]">
-                                          {c.campaignName.replace(/&amp;/g, '&')}
-                                        </span>
-                                      )}
-                                      <span className="font-medium text-slate-600">{c.delivery?.label ?? 'Active'}</span>
-                                      {c.currentDailyBudget != null && (
-                                        <span className="font-mono text-[11px] text-slate-500">
-                                          · {formatCurrency(c.currentDailyBudget, c.currency ?? capCurrency)}/d
-                                        </span>
-                                      )}
-                                    </div>
-                                    {(c.delivery?.postUrl || c.delivery?.previewUrl) && (
-                                      <a
-                                        href={c.delivery?.postUrl ?? c.delivery?.previewUrl ?? '#'}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="font-semibold text-[#2563EB] hover:underline"
-                                      >
-                                        View ad ↗
-                                      </a>
                                     )}
-                                  </div>
-                                  {nm && (
-                                    <div className="mt-2 flex flex-wrap gap-3 border-t border-[#E5E7EB] pt-2 font-mono text-[11px] text-slate-600">
-                                      {nm.impressions != null && <span>Impr: {formatNumber(nm.impressions)}</span>}
-                                      {nm.clicks != null && <span>Clicks: {formatNumber(nm.clicks)}</span>}
-                                      {nm.spend != null && <span>Spend: {formatCurrency(nm.spend, c.currency ?? capCurrency)}</span>}
-                                    </div>
-                                  )}
-                                  {c.delivery?.causes && c.delivery.causes.length > 0 && (
-                                    <div className="mt-1.5 text-[11px] text-amber-700">
-                                      {c.delivery.causes[0]}
-                                    </div>
-                                  )}
-                                </li>
-                              );
-                            })}
-                          </ul>
+                                  </Callout>
+                                )}
+                                <ul className="space-y-2.5">
+                                  {platformSummary.outcomes.map((outcome) => {
+                                    const c = campaignByPlatform.get(outcome.platform);
+                                    const nm = c?.delivery?.nativeMetrics;
+                                    const statusToneClass =
+                                      outcome.status === 'refused'
+                                        ? 'text-red-700'
+                                        : outcome.status === 'not_submitted' || outcome.status === 'not_delivering'
+                                          ? 'text-amber-700'
+                                          : 'text-slate-600';
+                                    return (
+                                      <li key={c?.probaCampaignId ?? `planned-${outcome.platform}`} className="rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] p-3 text-caption">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                            <span className={cn(
+                                              'rounded px-1.5 py-0.5 text-[10px] font-bold uppercase',
+                                              outcome.platform === 'meta' ? 'bg-blue-50 text-blue-700' : 'bg-orange-50 text-orange-700'
+                                            )}>
+                                              {outcome.platform}
+                                            </span>
+                                            {c?.campaignName && (
+                                              <span className="truncate font-semibold text-[#09090B]">
+                                                {c.campaignName.replace(/&amp;/g, '&')}
+                                              </span>
+                                            )}
+                                            <span className={cn('font-medium', statusToneClass)}>{outcome.statusLabel}</span>
+                                            {outcome.dailyBudget != null && (
+                                              <span className="font-mono text-[11px] text-slate-500">
+                                                · {formatCurrency(outcome.dailyBudget, outcome.currency ?? capCurrency)}/d
+                                              </span>
+                                            )}
+                                          </div>
+                                          {(c?.delivery?.postUrl || c?.delivery?.previewUrl) && (
+                                            <a
+                                              href={c.delivery?.postUrl ?? c.delivery?.previewUrl ?? '#'}
+                                              target="_blank"
+                                              rel="noreferrer"
+                                              className="font-semibold text-[#2563EB] hover:underline"
+                                            >
+                                              View ad ↗
+                                            </a>
+                                          )}
+                                        </div>
+                                        {nm && (
+                                          <div className="mt-2 flex flex-wrap gap-3 border-t border-[#E5E7EB] pt-2 font-mono text-[11px] text-slate-600">
+                                            {nm.impressions != null && <span>Impr: {formatNumber(nm.impressions)}</span>}
+                                            {nm.clicks != null && <span>Clicks: {formatNumber(nm.clicks)}</span>}
+                                            {nm.spend != null && <span>Spend: {formatCurrency(nm.spend, outcome.currency ?? capCurrency)}</span>}
+                                          </div>
+                                        )}
+                                        {outcome.reason && (
+                                          <div className={cn('mt-1.5 text-[11px]', outcome.status === 'refused' ? 'text-red-700' : 'text-amber-700')}>
+                                            {sanitizeCustomerText(outcome.reason)}
+                                          </div>
+                                        )}
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              </>
+                            );
+                          })()}
                           {goalStatus.decisions.length > 0 && (
                             <div className="border-t border-[#F1F5F9] pt-3">
                               <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Recent updates</div>

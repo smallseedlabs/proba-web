@@ -1,10 +1,14 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { CircleCheck, LogOut } from 'lucide-react';
+import type { BillingSummary } from '../../lib/actions/client';
 import type { Session, Workspace } from '../../lib/auth';
+import { formatCurrency } from '../../lib/utils/format';
+import { useActionsClient } from '../../state/actions';
 import { useWorkspace } from '../../state/workspace';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card, CardBody, CardHeader } from '../ui/card';
+import { Spinner } from '../ui/feedback';
 import { Page, PageHeader } from './common';
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -23,6 +27,68 @@ const GUARDRAILS = [
   { title: 'Audit trail', body: 'Every plan, decision and change is recorded in Activity.' },
   { title: 'Pause and emergency stop', body: 'Pause all activity or stop every campaign at any time from the top bar.' },
 ];
+
+function BillingSummaryCard() {
+  const client = useActionsClient();
+  const [summary, setSummary] = useState<BillingSummary | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>(
+    client?.getBillingSummary ? 'loading' : 'unavailable'
+  );
+
+  useEffect(() => {
+    if (!client?.getBillingSummary) {
+      setStatus('unavailable');
+      return;
+    }
+    const controller = new AbortController();
+    setStatus('loading');
+    void (async () => {
+      try {
+        const data = await client.getBillingSummary!(controller.signal);
+        if (!controller.signal.aborted) {
+          setSummary(data);
+          setStatus('ready');
+        }
+      } catch (err) {
+        if ((err as { name?: string }).name === 'AbortError') return;
+        if (!controller.signal.aborted) {
+          setStatus('unavailable');
+        }
+      }
+    })();
+    return () => controller.abort();
+  }, [client]);
+
+  const currency = summary?.currency ?? 'USD';
+  const plan = summary?.plan ?? summary?.workspacePlan ?? summary?.planName ?? summary?.tier ?? null;
+  const monthlyCap = summary?.monthlySpendCap ?? summary?.monthlyCap ?? summary?.monthly_spend_cap ?? null;
+  const dailyCap = summary?.dailySpendCap ?? summary?.dailyCap ?? summary?.daily_spend_cap ?? null;
+  const mtdSpend = summary?.monthToDateSpend ?? summary?.mtdSpend ?? summary?.month_to_date_spend ?? null;
+
+  return (
+    <Card>
+      <CardHeader
+        titleAs="h2"
+        title="Billing & Spend Limits"
+        description="Your workspace plan, active spend caps, and month-to-date spend."
+      />
+      <CardBody>
+        {status === 'loading' && <Spinner label="Loading billing summary" />}
+        {status === 'unavailable' && (
+          <p className="text-body text-muted-foreground">Billing and spend summary is currently unavailable.</p>
+        )}
+        {status === 'ready' && summary && (
+          <dl className="divide-y">
+            <Row label="Workspace Plan">{plan ?? '—'}</Row>
+            <Row label="Monthly Spend Cap">{monthlyCap !== null ? formatCurrency(monthlyCap, currency) : 'No cap set'}</Row>
+            <Row label="Daily Spend Cap">{dailyCap !== null ? formatCurrency(dailyCap, currency) : 'No cap set'}</Row>
+            <Row label="Month-to-Date Spend">{mtdSpend !== null ? formatCurrency(mtdSpend, currency) : '—'}</Row>
+          </dl>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
 
 export function SettingsView({ session, workspace, onSignOut }: { session: Session; workspace: Workspace; onSignOut: () => void }) {
   const { state } = useWorkspace();
@@ -58,6 +124,8 @@ export function SettingsView({ session, workspace, onSignOut }: { session: Sessi
             </dl>
           </CardBody>
         </Card>
+
+        <BillingSummaryCard />
 
         <Card>
           <CardHeader titleAs="h2" title="Guardrails" description="These controls are enforced by Proba on every action and cannot be overridden by the AI." />

@@ -112,4 +112,11 @@ describe('plan card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save my edits and approve' }));
     expect(onAction).toHaveBeenCalledWith({ id: 'approve', values: { communities: 'hiking, camping', successMetric: 'ctr', successTarget: '1.5' } });
   });
+
+  it('renders a prominent Launch failed alert when an external error is passed', () => {
+    render(<ComponentRenderer fallbackText="plan" ui={planUi} error="ad_account_billing_unready: Add a payment method." />);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/Launch failed:/i);
+    expect(alert).toHaveTextContent(/Add a payment method\./);
+  });
 });

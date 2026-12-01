@@ -4,9 +4,10 @@ import type { CreativeAsset } from '../../lib/actions/client';
 import { useActionsClient } from '../../state/actions';
 import { Button } from '../ui/button';
 import { Card, CardBody, CardFooter, CardHeader } from '../ui/card';
+import { Callout } from '../ui/feedback';
 import { FieldError, FieldHint, Input, Label, NativeSelect, Textarea } from '../ui/field';
 import { formatCurrency } from '../../lib/utils/format';
-import { planLaunchOf } from '../views/launch-card-model';
+import { formatMinimumField, formatMinimumSource, planLaunchOf, sanitizeCustomerText } from '../views/launch-card-model';
 import { RiskBadge } from './cards';
 import type { ComponentRendererProps } from './types';
 import {
@@ -23,7 +24,7 @@ import {
  * The Reddit post Proba drafted, as an editable approval card. Approving saves the copy shown (with any
  * edits) as the goal's post copy; nothing is posted or spent from this card. Rejecting saves nothing.
  */
-export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolved }: ComponentRendererProps) {
+export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolved, error: externalError }: ComponentRendererProps) {
   const props = ui.props as {
     title?: string;
     description?: string;
@@ -193,9 +194,9 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
             <div className="flex items-center justify-between gap-3 border-t bg-surface-sunken/50 px-3 py-2.5">
               <div className="min-w-0">
                 {landingHost && <p className="truncate text-[11px] uppercase text-muted-foreground">{landingHost}</p>}
-                <p className="truncate text-body font-semibold text-foreground">{headline || 'Headline preview'}</p>
+                <p className="text-body font-semibold text-foreground break-words">{headline || 'Headline preview'}</p>
                 {draft.linkDescription && (
-                  <p className="truncate text-caption text-muted-foreground">{draft.linkDescription}</p>
+                  <p className="text-caption text-muted-foreground break-words">{draft.linkDescription}</p>
                 )}
               </div>
               <span className="shrink-0 rounded-md border bg-surface px-3 py-1.5 text-caption font-semibold text-foreground shadow-2xs">
@@ -425,11 +426,18 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
               {plan.durationDays ? ` · Runs ${plan.durationDays} days` : ''}
             </p>
             {launch && (
-              <p className="text-caption font-medium text-foreground sm:col-span-2">
-                {formatCurrency(launch.lifetimeBudget, launch.currency)} total · up to{' '}
-                {formatCurrency(launch.dailyBudget, launch.currency)}/day · ends{' '}
-                {new Date(launch.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-              </p>
+              <div className="sm:col-span-2 space-y-0.5">
+                <p className="text-caption font-medium text-foreground">
+                  {formatCurrency(launch.lifetimeBudget, launch.currency)} total · up to{' '}
+                  {formatCurrency(launch.dailyBudget, launch.currency)}/day · ends{' '}
+                  {new Date(launch.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                </p>
+                {typeof launch.goalTotalBudget === 'number' && launch.goalTotalBudget > launch.lifetimeBudget && (
+                  <p className="text-caption text-muted-foreground">
+                    {formatCurrency(launch.lifetimeBudget, launch.currency)} planned of {formatCurrency(launch.goalTotalBudget, launch.currency)} goal budget
+                  </p>
+                )}
+              </div>
             )}
             {(launch?.cells && launch.cells.length > 0 ? launch.cells : plan.cells) && (
               <div className="sm:col-span-2 space-y-1">
@@ -471,9 +479,9 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
         {plan?.reasons && Object.keys(plan.reasons).length > 0 && (
           <div>
             <p className="text-caption font-medium uppercase tracking-wide text-muted-foreground">Why Proba chose these</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body">
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body break-words">
               {Object.entries(plan.reasons).map(([field, reason]) => (
-                <li key={field}>{reason}</li>
+                <li key={field}>{sanitizeCustomerText(reason)}</li>
               ))}
             </ul>
           </div>
@@ -481,18 +489,25 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
         {(plan?.confidence || (plan?.evidence && plan.evidence.length > 0)) && (
           <div>
             <p className="text-caption font-medium uppercase tracking-wide text-muted-foreground">
-              Evidence behind this plan{plan.confidence ? ` · Confidence: ${plan.confidence}` : ''}
+              Evidence behind this plan
+              {plan.confidence && plan.confidence !== 'low'
+                ? ` · ${plan.confidence === 'high' ? 'Strong evidence' : 'Moderate evidence'}`
+                : ''}
             </p>
             {plan.evidence && plan.evidence.length > 0 ? (
-              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body">
-                {plan.evidence.map((e, idx) => (
-                  <li key={`${e.ref ?? 'ev'}-${idx}`}>
-                    <span className="font-medium capitalize">{e.decision ?? 'decision'}:</span>{' '}
-                    {e.source === 'example' ? 'past outcome' : e.source === 'research' ? 'research' : e.source === 'metrics' ? 'live metrics' : e.source ?? 'evidence'}{' '}
-                    {e.ref ?? ''}
-                    {e.note ? ` (${e.note})` : ''}
-                  </li>
-                ))}
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body break-words">
+                {plan.evidence.map((e, idx) => {
+                  const cleanRef = e.ref ? sanitizeCustomerText(e.ref) : '';
+                  const cleanNote = e.note ? sanitizeCustomerText(e.note) : '';
+                  return (
+                    <li key={`${e.ref ?? 'ev'}-${idx}`}>
+                      <span className="font-medium capitalize">{(e.decision ?? 'decision').replace(/_/g, ' ')}:</span>{' '}
+                      {e.source === 'example' ? 'past outcome' : e.source === 'research' ? 'research' : e.source === 'metrics' ? 'live metrics' : e.source ?? 'evidence'}
+                      {cleanRef ? ` ${cleanRef}` : ''}
+                      {cleanNote ? ` (${cleanNote})` : ''}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="mt-1 text-caption text-muted-foreground">
@@ -504,37 +519,52 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
         {plan?.minimums && plan.minimums.length > 0 && (
           <div>
             <p className="text-caption font-medium uppercase tracking-wide text-muted-foreground">Platform minimums</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body">
-              {plan.minimums.map((m, idx) => (
-                <li key={`${m.platform ?? 'min'}-${idx}`}>
-                  <span className="font-medium capitalize">{m.platform ?? 'platform'}:</span>{' '}
-                  {typeof m.minDailyBudget === 'number' ? `${formatCurrency(m.minDailyBudget, launch?.currency ?? 'USD')}/day` : 'unavailable'}
-                  {m.source ? ` (${m.source}${m.field ? ` · ${m.field}` : ''})` : ''}
-                  {m.note ? ` — ${m.note}` : ''}
-                </li>
-              ))}
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body break-words">
+              {plan.minimums.map((m, idx) => {
+                const sourceLabel = formatMinimumSource(m.source, m.platform);
+                const fieldLabel = formatMinimumField(m.field);
+                const metaParts = [sourceLabel, fieldLabel].filter(Boolean);
+                const cleanNote = m.note ? sanitizeCustomerText(m.note) : '';
+                return (
+                  <li key={`${m.platform ?? 'min'}-${idx}`}>
+                    <span className="font-medium capitalize">{m.platform ?? 'platform'}:</span>{' '}
+                    {typeof m.minDailyBudget === 'number' ? `${formatCurrency(m.minDailyBudget, launch?.currency ?? 'USD')}/day` : 'unavailable'}
+                    {metaParts.length > 0 ? ` (${metaParts.join(' · ')})` : ''}
+                    {cleanNote ? ` — ${cleanNote}` : ''}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}
         {draft.rationale && (
-          <p className="text-body text-muted-foreground">
+          <p className="text-body text-muted-foreground break-words">
             <span className="font-medium text-foreground">Why this angle: </span>
-            {draft.rationale}
+            {sanitizeCustomerText(draft.rationale)}
           </p>
         )}
         {draft.claims && draft.claims.length > 0 && (
           <div>
             <p className="text-caption font-medium uppercase tracking-wide text-muted-foreground">Claims and their research source</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body">
-              {draft.claims.map((c) => (
-                <li key={`${c.findingId}-${c.text}`}>
-                  {c.text} <span className="text-muted-foreground">({c.findingId})</span>
-                </li>
-              ))}
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body break-words">
+              {draft.claims.map((c) => {
+                const cleanFindingId = sanitizeCustomerText(c.findingId);
+                return (
+                  <li key={`${c.findingId}-${c.text}`}>
+                    {sanitizeCustomerText(c.text)}{' '}
+                    {cleanFindingId ? <span className="text-muted-foreground">({cleanFindingId})</span> : null}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}
         <FieldError id={`${id}-error`}>{error}</FieldError>
+        {!resolved && externalError && (
+          <Callout tone="danger" role="alert">
+            <span className="font-semibold">Launch failed:</span> {sanitizeCustomerText(externalError)}
+          </Callout>
+        )}
       </CardBody>
       {!resolved && (
       <CardFooter>

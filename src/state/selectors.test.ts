@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { IncomingEvent } from '../lib/transport';
-import { approvalUI, describeEvent, messageUI, selectActivity, selectGoals, selectOpenAsks, selectReports, selectThreadItems } from './selectors';
+import { approvalUI, describeEvent, messageUI, selectActivity, selectGoals, selectLatestThreadError, selectOpenAsks, selectReports, selectThreadItems } from './selectors';
 import { initialWorkspaceState, workspaceReducer } from './reducer';
 
 let seq = 0;
@@ -175,5 +175,40 @@ describe('control status events in the activity feed', () => {
     const entry = describeEvent(ev({ type: 'status', payload: { state: 'kill', executionState: 'stopped', message: 'Execution kill' } }));
     expect(entry).toMatchObject({ title: 'Emergency stop engaged', tone: 'danger', category: 'update' });
     expect(describeEvent(ev({ type: 'status', payload: { state: 'executing', message: 'Working' } }))?.title).toBe('Working');
+  });
+});
+
+describe('selectLatestThreadError', () => {
+  it('returns the latest error event on the thread and maps known error codes when message is absent', () => {
+    const events = [
+      ev({ seq: 1, threadId: 't1', type: 'ask', payload: { askId: 'a1', askType: 'plan_approval', title: 'Plan' } }),
+      ev({ seq: 2, threadId: 't1', type: 'error', payload: { code: 'ad_account_billing_unready', askId: 'a1', retryable: true } }),
+      ev({ seq: 3, threadId: 't1', type: 'ask_resolved', payload: { askId: 'a1', resolution: 'expired' } }),
+    ];
+    expect(selectLatestThreadError(events, 't1')).toMatchObject({
+      code: 'ad_account_billing_unready',
+      askId: 'a1',
+      retryable: true,
+      message: expect.stringMatching(/billing is not ready/i),
+    });
+  });
+
+  it('clears the error when a newer user message or newer ask arrives on the thread', () => {
+    const base = [
+      ev({ seq: 1, threadId: 't1', type: 'error', payload: { code: 'invalid_one_click', message: 'Plan mismatch' } }),
+    ];
+    expect(selectLatestThreadError(base, 't1')?.message).toBe('Plan mismatch');
+
+    const afterUser = [
+      ...base,
+      ev({ seq: 2, threadId: 't1', type: 'message', payload: { source: 'user', text: 'Try again' } }),
+    ];
+    expect(selectLatestThreadError(afterUser, 't1')).toBeNull();
+
+    const afterAsk = [
+      ...base,
+      ev({ seq: 2, threadId: 't1', type: 'ask', payload: { askId: 'a2', askType: 'plan_approval', title: 'New plan' } }),
+    ];
+    expect(selectLatestThreadError(afterAsk, 't1')).toBeNull();
   });
 });

@@ -54,6 +54,7 @@ export interface PlanLaunch {
   dailyBudget: number;
   currency: string;
   goalDailyBudget?: number;
+  goalTotalBudget?: number;
   cappedBelowGoal: boolean;
   runDays: number;
   lifetimeBudget: number;
@@ -94,12 +95,15 @@ export function planLaunchOf(uiProps: Props): PlanLaunch | null {
   if (!daily || !lifetime || !runDays || !currency || !url || !endDate || !platform) return null;
   const cells: PlanLaunch['cells'] | null = l.cells === undefined ? [{ platform, dailyBudget: daily, lifetimeBudget: lifetime }] : cellsOf(l.cells);
   if (!cells) return null;
+  const goalDailyBudget = num(l.goalDailyBudget);
+  const goalTotalBudget = num(l.goalTotalBudget) ?? (goalDailyBudget ? goalDailyBudget * runDays : undefined);
   return {
     cells,
     rollout: cells.some((c) => c.stage === 2) ? 'staged' : 'all_at_once',
     dailyBudget: daily,
     currency,
-    ...(num(l.goalDailyBudget) ? { goalDailyBudget: num(l.goalDailyBudget) } : {}),
+    ...(goalDailyBudget ? { goalDailyBudget } : {}),
+    ...(goalTotalBudget ? { goalTotalBudget } : {}),
     cappedBelowGoal: l.cappedBelowGoal === true,
     runDays,
     lifetimeBudget: lifetime,
@@ -152,7 +156,48 @@ export function ctaLabelOf(draft: Props, uiProps: Props): string {
 
 /** The safety line states what the system really does. */
 export const SAFETY_FOOTER =
-  'Hard daily cap and lifetime cap enforced by Ads. The spend watchdog pauses a campaign spending over 3× its daily pace, and every campaign stops at its end date.';
+  "Hard lifetime budget and end date enforced by Meta/Reddit and Proba's 5-minute spend guard.";
+
+/** Strip internal engineering tokens and format known platform API fields for customer-facing UI. */
+export function sanitizeCustomerText(text: string): string {
+  return text
+    .replace(/\bmin_daily_budget_high_freq\b/g, 'Meta click-delivery minimum')
+    .replace(/\bmin_daily_budget_imp\b/g, 'Meta impressions minimum')
+    .replace(/\bnot_exposed_by_platform_api\b/g, 'not exposed by platform API')
+    .replace(/\bplatform_api\b/g, 'Meta API')
+    .replace(/\bads\.platform_minimums:meta\b/gi, 'Meta platform minimums')
+    .replace(/\bads\.platform_minimums:reddit\b/gi, 'Reddit platform minimums')
+    .replace(/\bads\.platform_minimums(?::[a-zA-Z0-9_-]+)?\b/gi, 'platform minimums')
+    .replace(/\bplan\.minimums\b/g, 'platform minimums')
+    .replace(/\bOUTCOME_TRAFFIC\b/g, 'Traffic')
+    .replace(/\bLINK_CLICKS\b/g, 'Link Clicks')
+    .replace(/(?:\bGET\s+)?\/(?:v\d+\.\d+\/)?act_[a-zA-Z0-9_-]+\/minimum_budgets\b/gi, 'Meta minimum budgets API')
+    .replace(/\b(?:hub\.task|proba-audit):[a-zA-Z0-9_.-]+\b/g, '')
+    .replace(/\bast_[a-zA-Z0-9_-]{6,}\b/g, '')
+    .replace(/\bfindings?\s+(?:`?f\d+`?|f\d+)(?:\s*(?:and|,)\s*`?brand-\d+`?)*/gi, 'page research')
+    .replace(/\bresearch\s+(?:f\d+|brand-\d+)(?:\s*,\s*(?:f\d+|brand-\d+))*\b/gi, 'research')
+    .replace(/\(\s*(?:f\d+|brand-\d+)(?:\s*,\s*(?:f\d+|brand-\d+))*\s*\)/gi, '')
+    .replace(/\bGoal caps are [\d.]+\/day and [\d.]+ total [A-Z]{3}[;,.]?\s*/gi, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/[^\S\n]{2,}/g, ' ')
+    .replace(/[^\S\n]+([,.;:!?])/g, '$1')
+    .trim();
+}
+
+export function formatMinimumSource(source: string | undefined, platform?: string): string | undefined {
+  if (!source) return undefined;
+  if (source === 'platform_api') return platform === 'reddit' ? 'Reddit API' : 'Meta API';
+  const cleaned = sanitizeCustomerText(source);
+  return cleaned || undefined;
+}
+
+export function formatMinimumField(field: string | undefined): string | undefined {
+  if (!field) return undefined;
+  if (field === 'min_daily_budget_high_freq') return 'Meta click-delivery minimum';
+  if (field === 'min_daily_budget_imp') return 'Meta impressions minimum';
+  const cleaned = sanitizeCustomerText(field).replace(/_/g, ' ');
+  return cleaned || undefined;
+}
 
 export interface PlanEvidence {
   decision: string;

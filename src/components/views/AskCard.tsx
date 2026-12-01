@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { BookOpen, CircleHelp, ClipboardCheck, ShieldAlert } from 'lucide-react';
 import type { IncomingEvent } from '../../lib/transport';
 import { formatRelativeTime } from '../../lib/utils/format';
-import { approvalUI, askPayload } from '../../state/selectors';
+import { approvalUI, askPayload, selectLatestThreadError } from '../../state/selectors';
 import { useWorkspace } from '../../state/workspace';
 import { useExpiredAskIds, useGoals, useResolvedAskIds } from '../../state/hooks';
 import { ComponentRenderer } from '../registry';
@@ -33,6 +33,11 @@ export function AskCard({ event, context, showTime = true }: { event: IncomingEv
   const isResolved = resolved.has(ask.askId) || decision?.state === 'submitted';
   const disabled = isResolved || decision?.state === 'submitting';
   const isResearch = ask.askType === 'research_review';
+  const threadError = selectLatestThreadError(state.events, event.threadId);
+  const askError =
+    !isResolved && threadError && (!threadError.askId || threadError.askId === ask.askId)
+      ? threadError.message
+      : null;
 
   const outcome =
     isResearch && decision?.choice === 'reject'
@@ -75,6 +80,7 @@ export function AskCard({ event, context, showTime = true }: { event: IncomingEv
           fallbackText={event.fallbackText ?? ask.title}
           disabled={disabled}
           resolved={isResolved}
+          error={askError}
           onAction={(request) => respond(event, request)}
         />
       ) : (
@@ -83,6 +89,7 @@ export function AskCard({ event, context, showTime = true }: { event: IncomingEv
           fallbackText={event.fallbackText ?? ask.title}
           disabled={disabled}
           resolved={isResolved}
+          error={askError}
           onAction={(request) => respond(event, request)}
         />
       )}

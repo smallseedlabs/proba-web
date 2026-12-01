@@ -215,6 +215,66 @@ export function selectLatestStatus(events: IncomingEvent[], threadId?: string): 
   return null;
 }
 
+export interface ThreadError {
+  message: string;
+  code?: string;
+  askId?: string;
+  retryable?: boolean;
+  blocked?: boolean;
+  at: string;
+  seq: number;
+}
+
+const ERROR_CODE_MESSAGES: Record<string, string> = {
+  invalid_one_click: 'One-click launch payload did not match the approved plan. Please review and try again.',
+  ads_refused: 'The ad platform refused the campaign request.',
+  provider_refused: 'The ad platform provider refused the request.',
+  ad_account_billing_unready: 'Your ad account billing is not ready. Please check your payment method on the ad platform.',
+};
+
+/**
+ * Returns the latest `error` event on the thread that has not been superseded by a newer user message
+ * or a newer `ask` event. Used to surface launch/approval errors immediately on the active card/view.
+ */
+export function selectLatestThreadError(events: IncomingEvent[], threadId: string | undefined): ThreadError | null {
+  if (!threadId) return null;
+  for (let i = events.length - 1; i >= 0; i--) {
+    const ev = events[i];
+    if (ev.threadId !== threadId) continue;
+    if (ev.type === 'error') {
+      const p = (ev.payload ?? {}) as {
+        message?: unknown;
+        code?: unknown;
+        askId?: unknown;
+        retryable?: unknown;
+        blocked?: unknown;
+      };
+      const code = typeof p.code === 'string' && p.code.trim() ? p.code.trim() : undefined;
+      const message =
+        (typeof p.message === 'string' && p.message.trim()) ||
+        (typeof ev.fallbackText === 'string' && ev.fallbackText.trim()) ||
+        (code ? ERROR_CODE_MESSAGES[code] : undefined) ||
+        'Something went wrong.';
+      return {
+        message,
+        ...(code ? { code } : {}),
+        ...(typeof p.askId === 'string' ? { askId: p.askId } : {}),
+        ...(typeof p.retryable === 'boolean' ? { retryable: p.retryable } : {}),
+        ...(typeof p.blocked === 'boolean' ? { blocked: p.blocked } : {}),
+        at: ev.at,
+        seq: ev.seq,
+      };
+    }
+    if (ev.type === 'message') {
+      const p = ev.payload as { source?: string; role?: string } | undefined;
+      if (p?.source === 'user' || p?.role === 'user') return null;
+    } else if (ev.type === 'ask') {
+      return null;
+    }
+  }
+  return null;
+}
+
 export type ActivityCategory = 'decision' | 'question' | 'update' | 'alert' | 'message' | 'goal';
 
 export interface ActivityEntry {

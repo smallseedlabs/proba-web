@@ -105,4 +105,84 @@ describe('MarketingView', () => {
     expect(await screen.findByText('Connections are off on this Hub')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Connect Reddit' })).toBeNull();
   });
+
+  it('shows Meta billing issue warning + Meta Billing link when billingReady is false', async () => {
+    const metaConn = base('meta', 'Meta', {
+      available: true,
+      status: 'connected',
+      connectedByMe: true,
+      accountId: 'act_123',
+      accountName: 'Acme Meta',
+      account_status: 3,
+      billingReady: false,
+    });
+    const c = client({
+      listConnections: vi.fn(async () => ({
+        enabled: true,
+        workspaceId: 'seedbed',
+        connections: [base('reddit', 'Reddit'), metaConn],
+      })),
+      getMetaPixels: vi.fn(async () => []),
+    });
+    renderView(c);
+    expect(await screen.findByText('Billing issue')).toBeInTheDocument();
+    expect(screen.getByText('Meta billing setup required')).toBeInTheDocument();
+    const billingLink = screen.getByRole('link', { name: /Open Meta Billing/i });
+    expect(billingLink).toHaveAttribute('href', 'https://business.facebook.com/billing_hub/accounts');
+  });
+
+  it('shows Billing ready badge and optional Meta Pixel selector when connected, and fails open if pixel fetch fails', async () => {
+    const metaConn = base('meta', 'Meta', {
+      available: true,
+      status: 'connected',
+      connectedByMe: true,
+      accountId: 'act_123',
+      accountName: 'Acme Meta',
+      account_status: 1,
+      billingReady: true,
+    });
+    const selectMetaPixel = vi.fn(async () => undefined);
+    const c = client({
+      listConnections: vi.fn(async () => ({
+        enabled: true,
+        workspaceId: 'seedbed',
+        connections: [metaConn],
+      })),
+      getMetaPixels: vi.fn(async () => [
+        { id: 'px_1', name: 'Storefront Pixel' },
+        { id: 'px_2', name: 'Checkout Pixel' },
+      ]),
+      selectMetaPixel,
+    });
+    renderView(c);
+    expect(await screen.findByText('Billing ready')).toBeInTheDocument();
+    const pixelSelect = await screen.findByLabelText('Conversion pixel (optional)');
+    fireEvent.change(pixelSelect, { target: { value: 'px_2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save pixel' }));
+    await waitFor(() => expect(selectMetaPixel).toHaveBeenCalledWith('px_2'));
+  });
+
+  it('fails open when fetching Meta pixels rejects', async () => {
+    const metaConn = base('meta', 'Meta', {
+      available: true,
+      status: 'connected',
+      connectedByMe: true,
+      accountId: 'act_123',
+      billingReady: true,
+    });
+    const c = client({
+      listConnections: vi.fn(async () => ({
+        enabled: true,
+        workspaceId: 'seedbed',
+        connections: [metaConn],
+      })),
+      getMetaPixels: vi.fn(async () => {
+        throw new Error('pixels unavailable');
+      }),
+    });
+    renderView(c);
+    expect(await screen.findByText('Billing ready')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Conversion pixel (optional)')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });

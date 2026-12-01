@@ -199,6 +199,8 @@ const providerAccountSchema = z.object({
   currency: z.string().optional(),
   businessId: z.string().optional(),
   businessName: z.string().optional(),
+  account_status: z.union([z.number(), z.string()]).nullable().optional(),
+  billingReady: z.boolean().optional(),
 });
 
 const connectionSchema = z.object({
@@ -210,11 +212,41 @@ const connectionSchema = z.object({
   connectedByMe: z.boolean().optional(),
   accountId: z.string().nullable().optional(),
   accountName: z.string().nullable().optional(),
+  account_status: z.union([z.number(), z.string()]).nullable().optional(),
+  billingReady: z.boolean().optional(),
+  pixelId: z.string().nullable().optional(),
+  pixelName: z.string().nullable().optional(),
   accounts: z.array(providerAccountSchema).optional(),
   scopes: z.array(z.string()).optional(),
   connectedAt: z.string().optional(),
   lastErrorCode: z.string().nullable().optional(),
 });
+
+const metaPixelSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+  })
+  .passthrough();
+
+const billingSummarySchema = z
+  .object({
+    plan: z.string().nullable().optional(),
+    workspacePlan: z.string().nullable().optional(),
+    planName: z.string().nullable().optional(),
+    tier: z.string().nullable().optional(),
+    currency: z.string().nullable().optional(),
+    monthlySpendCap: nullableNumber.optional(),
+    monthlyCap: nullableNumber.optional(),
+    monthly_spend_cap: nullableNumber.optional(),
+    dailySpendCap: nullableNumber.optional(),
+    dailyCap: nullableNumber.optional(),
+    daily_spend_cap: nullableNumber.optional(),
+    monthToDateSpend: nullableNumber.optional(),
+    mtdSpend: nullableNumber.optional(),
+    month_to_date_spend: nullableNumber.optional(),
+  })
+  .passthrough();
 
 const connectionsResponseSchema = z.object({
   enabled: z.boolean(),
@@ -225,6 +257,8 @@ const connectionsResponseSchema = z.object({
 export type ProviderAccount = z.infer<typeof providerAccountSchema>;
 export type PlatformConnection = z.infer<typeof connectionSchema>;
 export type ConnectionsState = z.infer<typeof connectionsResponseSchema>;
+export type MetaPixel = z.infer<typeof metaPixelSchema>;
+export type BillingSummary = z.infer<typeof billingSummarySchema>;
 export interface OAuthCallbackParams {
   state: string;
   code?: string;
@@ -333,6 +367,9 @@ export interface ActionsClient {
   completeConnection(provider: string, params: OAuthCallbackParams): Promise<PlatformConnection>;
   selectConnectionAccount(provider: string, accountId: string): Promise<PlatformConnection>;
   disconnectConnection(provider: string): Promise<PlatformConnection>;
+  getMetaPixels?(signal?: AbortSignal): Promise<MetaPixel[]>;
+  selectMetaPixel?(pixelId: string | null): Promise<PlatformConnection | void>;
+  getBillingSummary?(signal?: AbortSignal): Promise<BillingSummary>;
   listAssets(
     params?: { kind?: 'image' | 'video'; curationStatus?: 'approved' | 'candidate' | 'do_not_use'; q?: string; goalId?: string; limit?: number },
     signal?: AbortSignal
@@ -354,6 +391,7 @@ export interface ActionsClient {
     patch: { title?: string; description?: string; tags?: string[]; curationStatus?: 'approved' | 'candidate' | 'do_not_use' }
   ): Promise<CreativeAsset>;
   deleteAsset(id: string): Promise<void>;
+  planGoalAsync?(goalId: string, reason?: string): Promise<{ queued: boolean; streamId: string; goalId: string; threadId: string }>;
 }
 
 /** Plain-language messages for Hub error codes the owner can act on. */
@@ -552,6 +590,27 @@ export class HubActionsClient implements ActionsClient {
     return this.parse(z.object({ connection: connectionSchema }), body).connection;
   }
 
+  async getMetaPixels(signal?: AbortSignal): Promise<MetaPixel[]> {
+    const body = await this.request('GET', '/v1/connections/meta/pixels', undefined, signal);
+    if (Array.isArray(body)) {
+      return this.parse(z.array(metaPixelSchema), body);
+    }
+    return this.parse(z.object({ pixels: z.array(metaPixelSchema) }), body).pixels;
+  }
+
+  async selectMetaPixel(pixelId: string | null): Promise<void> {
+    await this.request('PUT', '/v1/connections/meta/pixel', { pixelId });
+  }
+
+  async getBillingSummary(signal?: AbortSignal): Promise<BillingSummary> {
+    const body = await this.request('GET', '/v1/billing/summary', undefined, signal);
+    const raw =
+      body && typeof body === 'object' && 'summary' in body && (body as { summary?: unknown }).summary && typeof (body as { summary: unknown }).summary === 'object'
+        ? (body as { summary: unknown }).summary
+        : body;
+    return this.parse(billingSummarySchema, raw);
+  }
+
   async listAssets(
     params: { kind?: 'image' | 'video'; curationStatus?: 'approved' | 'candidate' | 'do_not_use'; q?: string; goalId?: string; limit?: number } = {},
     signal?: AbortSignal
@@ -612,6 +671,20 @@ export class HubActionsClient implements ActionsClient {
     const body = await this.request('GET', `/v1/goals/${encodeURIComponent(goalId)}/costs`, undefined, signal);
     return this.parse(
       z.object({ goalId: z.string(), totalUsd: z.number(), count: z.number() }),
+      body
+    );
+  }
+
+  async planGoalAsync(
+    goalId: string,
+    reason = 'user_consented_async_plan'
+  ): Promise<{ queued: boolean; streamId: string; goalId: string; threadId: string }> {
+    const body = await this.request('POST', `/v1/goals/${encodeURIComponent(goalId)}/plan-async`, {
+      consent: true,
+      reason,
+    });
+    return this.parse(
+      z.object({ queued: z.boolean(), streamId: z.string(), goalId: z.string(), threadId: z.string() }),
       body
     );
   }

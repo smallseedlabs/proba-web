@@ -406,4 +406,286 @@ describe('GoalsView header', () => {
     expect(answeredIds).not.toContain('ask_spend');
     expect(answeredIds.filter((id) => id === 'ask_plan')).toHaveLength(1);
   });
+
+  it('surfaces launch error events immediately on LaunchPreviewCard and clears submitting/publishing state', async () => {
+    const user = userEvent.setup();
+    mockMatchMedia(false);
+    let emit: ((e: IncomingEvent) => void) | null = null;
+    const sendCommand = vi.fn().mockResolvedValue(undefined);
+    const initialEvents: IncomingEvent[] = [
+      {
+        kind: 'event',
+        seq: 1,
+        at: '2026-10-26T10:00:00Z',
+        type: 'goal_updated',
+        threadId: 't_err',
+        payload: { goalId: 'g_err', status: 'active' },
+        ui: { component: 'goal_summary', version: '1', props: { title: 'Launch Error Goal', metrics: { spend: 0, budget: 140, currency: 'GBP' } } },
+      },
+      {
+        kind: 'event',
+        seq: 2,
+        at: '2026-10-26T10:01:00Z',
+        type: 'ask',
+        threadId: 't_err',
+        payload: {
+          askId: 'ask_launch',
+          askType: 'plan_approval',
+          title: 'Launch plan',
+          description: 'Approve to launch',
+          risk: 'high',
+          options: [{ id: 'approve', label: 'Approve' }],
+        },
+        ui: {
+          component: 'approval_card',
+          version: '1',
+          props: {
+            toolName: 'creative.draft_post',
+            creativeDraft: { type: 'TEXT', headline: 'Boots', body: 'Dry feet.', landingPageUrl: 'https://example.com' },
+            launch: {
+              platform: 'meta',
+              dailyBudget: 20,
+              lifetimeBudget: 140,
+              runDays: 7,
+              currency: 'GBP',
+              endDate: '2026-11-02',
+              landingPageUrl: 'https://example.com',
+              cells: [{ platform: 'meta', dailyBudget: 20, lifetimeBudget: 140 }],
+            },
+          },
+        },
+      },
+    ];
+
+    const transport: TransportClient = {
+      status: 'open',
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      sendCommand,
+      subscribe: (l) => {
+        emit = l;
+        initialEvents.forEach((e) => l(e));
+        return () => {
+          emit = null;
+        };
+      },
+      onStatusChange: () => () => {},
+    };
+
+    const autoSession = { ...SESSION, role: 'instant_managed' as const };
+    render(
+      <ToastProvider>
+        <UIModeProvider userRole="instant_managed">
+          <ActionsProvider
+            client={{
+              getGoalStatus: vi.fn().mockResolvedValue(null),
+              getCreative: vi.fn().mockResolvedValue(null),
+              listConnections: vi.fn().mockResolvedValue({ connections: [] }),
+            } as never}
+          >
+            <AnalyticsProvider client={{ getSummary: vi.fn().mockResolvedValue({ granularity: 'day', series: [] }) }}>
+              <WorkspaceProvider transport={transport} onSessionExpired={vi.fn()}>
+                <GoalsView selectedId="g_err" session={autoSession} />
+              </WorkspaceProvider>
+            </AnalyticsProvider>
+          </ActionsProvider>
+        </UIModeProvider>
+      </ToastProvider>
+    );
+
+    const launchBtn = await screen.findByRole('button', { name: /Approve & Launch/i });
+    await user.click(launchBtn);
+    await waitFor(() => expect(sendCommand).toHaveBeenCalledTimes(1));
+
+    // Simulate Hub returning an error event (e.g. ad_account_billing_unready, retryable: true)
+    emit!({
+      kind: 'event',
+      seq: 3,
+      at: '2026-10-26T10:02:00Z',
+      type: 'error',
+      threadId: 't_err',
+      payload: {
+        askId: 'ask_launch',
+        code: 'ad_account_billing_unready',
+        message: 'Meta ad account billing is not ready.',
+        retryable: true,
+      },
+    });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Launch failed:/i);
+    expect(alert).toHaveTextContent(/Meta ad account billing is not ready\./);
+    expect(screen.queryByText(/Publishing Campaign/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Approve & Launch/i })).toBeEnabled();
+  });
+
+  it('surfaces partial multi-platform status (Reddit Not submitted) and budget reallocation to Meta in GoalsView', async () => {
+    mockMatchMedia(false);
+    const getGoalStatus = vi.fn().mockResolvedValue({
+      goal: { id: 'g_partial', title: 'Multi-platform launch', status: 'active' },
+      plan: {
+        cells: [
+          { platform: 'meta', dailyBudget: 10, lifetimeBudget: 70 },
+          { platform: 'reddit', dailyBudget: 10, lifetimeBudget: 70 },
+        ],
+        reasons: {
+          reddit: 'Reddit billing is not configured.',
+          rebalance: 'Reddit was not submitted; budget reallocated to Meta.',
+        },
+      },
+      now: {
+        state: 'running',
+        campaigns: [
+          {
+            probaCampaignId: 'c_meta',
+            campaignName: 'Trailhead Meta',
+            platform: 'meta',
+            providerCampaignId: 'meta_1',
+            currentDailyBudget: 20,
+            currency: 'GBP',
+            reviewEnabled: true,
+            lastReviewedAt: null,
+            delivery: {
+              state: 'delivering',
+              label: 'Active',
+              summary: 'Delivering',
+              causes: [],
+              campaignConfiguredStatus: 'ACTIVE',
+              campaignEffectiveStatus: 'ACTIVE',
+              adGroupEffectiveStatus: 'ACTIVE',
+              adEffectiveStatus: 'ACTIVE',
+              rejectionReason: null,
+              postUrl: null,
+              previewUrl: null,
+              checkedAt: '2026-10-26T10:00:00Z',
+            },
+          },
+        ],
+        pendingProposals: 0,
+      },
+      next: null,
+      spend: { spent: 0, dailyCap: 20, totalCap: 140, currency: 'GBP' },
+      progress: { metric: 'clicks', target: 100, actual: 0, checkpointsDone: [] },
+      decisions: [],
+    });
+
+    const partialEvents: IncomingEvent[] = [
+      {
+        kind: 'event',
+        seq: 1,
+        at: '2026-10-26T10:00:00Z',
+        type: 'goal_updated',
+        threadId: 't_partial',
+        payload: { goalId: 'g_partial', status: 'active' },
+        ui: { component: 'goal_summary', version: '1', props: { title: 'Multi-platform launch', metrics: { spend: 0, budget: 140, currency: 'GBP' } } },
+      },
+    ];
+    const transport: TransportClient = {
+      status: 'open',
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      sendCommand: vi.fn(),
+      subscribe: (l) => {
+        partialEvents.forEach((e) => l(e));
+        return () => {};
+      },
+      onStatusChange: () => () => {},
+    };
+
+    const autoSession = { ...SESSION, role: 'instant_managed' as const };
+    render(
+      <ToastProvider>
+        <UIModeProvider userRole="instant_managed">
+          <ActionsProvider
+            client={{
+              getGoalStatus,
+              getCreative: vi.fn().mockResolvedValue(null),
+              listConnections: vi.fn().mockResolvedValue({ connections: [] }),
+            } as never}
+          >
+            <AnalyticsProvider client={{ getSummary: vi.fn().mockResolvedValue({ granularity: 'day', series: [] }) }}>
+              <WorkspaceProvider transport={transport} onSessionExpired={vi.fn()}>
+                <GoalsView selectedId="g_partial" session={autoSession} />
+              </WorkspaceProvider>
+            </AnalyticsProvider>
+          </ActionsProvider>
+        </UIModeProvider>
+      </ToastProvider>
+    );
+
+    expect(await screen.findByText('Not submitted')).toBeInTheDocument();
+    expect(screen.getByText('Reddit billing is not configured.')).toBeInTheDocument();
+    expect(screen.getByText(/Budget rebalanced:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Current allocation: Meta £20(\.00)?\/d/i)).toBeInTheDocument();
+  });
+
+  it('shows total goal budget in the top KPI Spend metric instead of derived daily budget when totalCap > 0', async () => {
+    mockMatchMedia(false);
+    const events: IncomingEvent[] = [
+      {
+        kind: 'event',
+        seq: 1,
+        type: 'goal_updated',
+        threadId: 't_total_cap',
+        at: '2026-11-30T00:00:00Z',
+        payload: { goalId: 'g_total_cap', status: 'active', progress: { completed: 0, total: 4 } },
+        ui: {
+          component: 'goal_summary',
+          version: '1.0.0',
+          props: {
+            title: 'Total budget goal',
+            progress: 0,
+            metrics: { spend: 0, budget: 1.42, currency: 'GBP', impressions: 0, clicks: 0, conversions: 0 },
+          },
+        },
+        fallbackText: 'Total budget goal',
+      },
+    ];
+    const getGoalStatus = vi.fn().mockResolvedValue({
+      goal: { id: 'g_total_cap', title: 'Total budget goal', status: 'active' },
+      plan: null,
+      now: { state: 'no_campaign', campaigns: [], pendingProposals: 0 },
+      next: null,
+      spend: { spent: 0, dailyCap: 1.42, totalCap: 10, currency: 'GBP' },
+      progress: { metric: null, target: null, actual: null, checkpointsDone: [] },
+      decisions: [],
+    });
+    const transport: TransportClient = {
+      status: 'open',
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      sendCommand: vi.fn(),
+      subscribe: (l) => {
+        events.forEach((e) => l(e));
+        return () => {};
+      },
+      onStatusChange: () => () => {},
+    };
+
+    const actionsClient = {
+      getGoalStatus,
+      getCreative: vi.fn().mockResolvedValue(null),
+      listConnections: vi.fn().mockResolvedValue({ connections: [] }),
+    } as never;
+
+    render(
+      <ToastProvider>
+        <UIModeProvider>
+          <ActionsProvider client={actionsClient}>
+            <AnalyticsProvider client={{ getSummary: vi.fn().mockResolvedValue({ granularity: 'day', series: [] }) }}>
+              <WorkspaceProvider transport={transport} onSessionExpired={vi.fn()}>
+                <GoalsView selectedId="g_total_cap" session={SESSION} />
+              </WorkspaceProvider>
+            </AnalyticsProvider>
+          </ActionsProvider>
+        </UIModeProvider>
+      </ToastProvider>
+    );
+
+    await waitFor(() => {
+      const spendDd = screen.getByText('Spend').nextElementSibling;
+      expect(spendDd?.textContent).toMatch(/£0(\.00)? of £10(\.00)?/);
+      expect(spendDd?.textContent).not.toMatch(/£1\.42/);
+    });
+  });
 });

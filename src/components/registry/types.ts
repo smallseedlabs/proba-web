@@ -24,6 +24,8 @@ export interface ComponentRendererProps {
   disabled?: boolean;
   /** The ask is answered or expired: render the card read-only, without decision buttons. */
   resolved?: boolean;
+  /** Latest Hub/launch error associated with this ask or thread. */
+  error?: string | null;
 }
 
 export type { ActionRequest };
