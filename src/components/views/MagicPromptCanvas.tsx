@@ -87,9 +87,12 @@ export function MagicPromptCanvas({
   const [currency, setCurrency] = useState<string>(defaultCurrency);
   const [customBudget, setCustomBudget] = useState('');
   const [isCustom, setIsCustom] = useState(false);
-  const [rail, setRail] = useState<'managed' | 'byo'>(
-    userRole === 'instant_managed' ? 'managed' : 'byo'
+  const isManagedOnly = userRole === 'instant_managed';
+  const [railState, setRail] = useState<'managed' | 'byo'>(
+    isManagedOnly ? 'managed' : 'byo'
   );
+  // One-click users stay on Proba Managed; they must not see or switch to Your Accounts.
+  const rail = isManagedOnly ? 'managed' : railState;
   const [previewChannel, setPreviewChannel] = useState<'meta' | 'reddit'>('meta');
   const [showArchived, setShowArchived] = useState(false);
   const [geoAudit, setGeoAudit] = useState<GeoAuditResult | null>(null);
@@ -350,6 +353,7 @@ export function MagicPromptCanvas({
               </div>
 
               <div className="flex flex-wrap items-center gap-3 text-[12px] text-slate-500">
+                {!isManagedOnly && (
                 <div className="flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
                   <button
                     type="button"
@@ -372,11 +376,12 @@ export function MagicPromptCanvas({
                     Your Accounts
                   </button>
                 </div>
+                )}
 
                 {rail === 'managed' ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-medium text-[#1D4ED8]">
                     Using Proba Managed Account
-                    {onConnectPlatform && (
+                    {!isManagedOnly && onConnectPlatform && (
                       <button
                         type="button"
                         onClick={() => setRail('byo')}
