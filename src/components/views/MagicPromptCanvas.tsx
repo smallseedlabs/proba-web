@@ -91,7 +91,8 @@ export function MagicPromptCanvas({
   const [railState, setRail] = useState<'managed' | 'byo'>(
     isManagedOnly ? 'managed' : 'byo'
   );
-  // One-click users stay on Proba Managed; they must not see or switch to Your Accounts.
+  // One-click users stay on Proba Managed (no Your Accounts / mode switch)
+  // but can still connect Meta and Reddit.
   const rail = isManagedOnly ? 'managed' : railState;
   const [previewChannel, setPreviewChannel] = useState<'meta' | 'reddit'>('meta');
   const [showArchived, setShowArchived] = useState(false);
@@ -378,7 +379,7 @@ export function MagicPromptCanvas({
                 </div>
                 )}
 
-                {rail === 'managed' ? (
+                {rail === 'managed' && (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-medium text-[#1D4ED8]">
                     Using Proba Managed Account
                     {!isManagedOnly && onConnectPlatform && (
@@ -391,7 +392,8 @@ export function MagicPromptCanvas({
                       </button>
                     )}
                   </span>
-                ) : (
+                )}
+                {(rail === 'byo' || isManagedOnly) && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     {metaStatus === 'connected' ? (
                       <>
