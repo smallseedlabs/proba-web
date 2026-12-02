@@ -183,14 +183,15 @@ export function WorkspaceProvider({
         }
       }
 
-      if (command && typeof command.type === 'string') {
-        const basePayload = (command.payload as Record<string, unknown>) ?? {};
-        const payloadWithToken =
-          command.type === 'answer_ask' && approvalToken
-            ? { ...basePayload, approvalToken }
-            : basePayload;
-        ok = await send(command.type as OutgoingCommand['type'], payloadWithToken, event.threadId);
-      } else if (ask) {
+      try {
+        if (command && typeof command.type === 'string') {
+          const basePayload = (command.payload as Record<string, unknown>) ?? {};
+          const payloadWithToken =
+            command.type === 'answer_ask' && approvalToken
+              ? { ...basePayload, approvalToken }
+              : basePayload;
+          ok = await send(command.type as OutgoingCommand['type'], payloadWithToken, event.threadId);
+        } else if (ask) {
         const values =
           request.values ?? ((ASK_CHOICES as readonly string[]).includes(request.id) ? undefined : { answer: request.id });
         try {
@@ -219,37 +220,44 @@ export function WorkspaceProvider({
             throw error;
           }
         }
-      } else {
-        ok = true;
-      }
-
-      if (ask) {
-        dispatch({ type: 'decision', askId: ask.askId, decision: ok ? { state: 'submitted', choice } : null });
-        if (ok) {
-          // Mark this ask as already answered so late error events are suppressed (only on success)
-          dispatch({ type: 'mark_already_answered', askId: ask.askId });
-          notify({
-            tone: choice === 'reject' ? 'neutral' : 'success',
-            title:
-              ask.askType === 'clarify'
-                ? 'Answer sent'
-                : ask.askType === 'research_review'
-                  ? choice === 'reject'
-                    ? 'Research left unaccepted'
-                    : choice === 'edit'
-                      ? 'Research revision invalidated'
-                      : 'Research accepted (not spend)'
-                  : choice === 'reject'
-                    ? 'Request declined'
-                    : ask.askType === 'plan_approval'
-                      ? 'Plan approved'
-                      : 'Change approved',
-            description:
-              ask.askType === 'research_review'
-                ? 'This does not approve spend or launch a campaign.'
-                : ask.title,
-          });
+        } else {
+          ok = true;
         }
+
+        if (ask) {
+          dispatch({ type: 'decision', askId: ask.askId, decision: ok ? { state: 'submitted', choice } : null });
+          if (ok) {
+            // Mark this ask as already answered so late error events are suppressed (only on success)
+            dispatch({ type: 'mark_already_answered', askId: ask.askId });
+            notify({
+              tone: choice === 'reject' ? 'neutral' : 'success',
+              title:
+                ask.askType === 'clarify'
+                  ? 'Answer sent'
+                  : ask.askType === 'research_review'
+                    ? choice === 'reject'
+                      ? 'Research left unaccepted'
+                      : choice === 'edit'
+                        ? 'Research revision invalidated'
+                        : 'Research accepted (not spend)'
+                    : choice === 'reject'
+                      ? 'Request declined'
+                      : ask.askType === 'plan_approval'
+                        ? 'Plan approved'
+                        : 'Change approved',
+              description:
+                ask.askType === 'research_review'
+                  ? 'This does not approve spend or launch a campaign.'
+                  : ask.title,
+            });
+          }
+        }
+      } catch (error) {
+        // Clear submitting state on any error so the ask can be retried
+        if (ask) {
+          dispatch({ type: 'decision', askId: ask.askId, decision: null });
+        }
+        throw error;
       }
     },
     [send, notify, transport, onSessionExpired]
