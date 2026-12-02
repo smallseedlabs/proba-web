@@ -878,8 +878,8 @@ describe('Approval retry and duplicate prevention invariants', () => {
 
     // Simulate Hub auto-answering and sending a create ask immediately (< 10s window)
     // This should be suppressed for managed users
-    if (eventHandler) {
-      eventHandler({
+    expect(eventHandler).toBeDefined();
+    eventHandler!({
         kind: 'event',
         seq: 3,
         at: '2026-11-01T10:01:02Z',
@@ -903,7 +903,6 @@ describe('Approval retry and duplicate prevention invariants', () => {
           },
         },
       });
-    }
 
     // The create ask should NOT appear for managed users - it's suppressed
     await new Promise(resolve => setTimeout(resolve, 100));
