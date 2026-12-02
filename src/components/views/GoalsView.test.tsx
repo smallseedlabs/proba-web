@@ -794,6 +794,9 @@ describe('Approval retry and duplicate prevention invariants', () => {
     await user.click(screen.getByRole('button', { name: /Approve & Launch/i }));
     await waitFor(() => expect(sendCommand).toHaveBeenCalledTimes(1));
 
+    // Wait for button to be enabled again after error
+    await waitFor(() => expect(screen.getByRole('button', { name: /Approve & Launch/i })).toBeEnabled());
+
     // Second attempt - should succeed because askId was cleared on failure
     await user.click(screen.getByRole('button', { name: /Approve & Launch/i }));
     await waitFor(() => expect(sendCommand).toHaveBeenCalledTimes(2));

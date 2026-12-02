@@ -27,7 +27,7 @@ export interface ActionRequest {
 export interface WorkspaceApi {
   state: WorkspaceState;
   sendMessage(text: string, threadId?: string): Promise<boolean>;
-  respond(event: IncomingEvent, request: ActionRequest): Promise<void>;
+  respond(event: IncomingEvent, request: ActionRequest): Promise<boolean>;
   control(action: ControlAction): Promise<boolean>;
   createGoal(input: CreateGoalInput): Promise<boolean>;
   markAlreadyAnswered(askId: string): void;
@@ -146,7 +146,7 @@ export function WorkspaceProvider({
   );
 
   const respond = useCallback(
-    async (event: IncomingEvent, request: ActionRequest) => {
+    async (event: IncomingEvent, request: ActionRequest): Promise<boolean> => {
       const ask = askPayload(event);
       const choice = (ASK_CHOICES as readonly string[]).includes(request.id)
         ? (request.id as AskDecision['choice'])
@@ -179,7 +179,7 @@ export function WorkspaceProvider({
             notify({ tone: 'danger', title: 'Could not send', description: 'Approval verification failed.' });
           }
           dispatch({ type: 'decision', askId: ask.askId, decision: null });
-          return;
+          return false;
         }
       }
 
@@ -259,6 +259,7 @@ export function WorkspaceProvider({
         }
         throw error;
       }
+      return ok;
     },
     [send, notify, transport, onSessionExpired]
   );

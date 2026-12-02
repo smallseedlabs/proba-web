@@ -72,12 +72,13 @@ export function workspaceReducer(state: WorkspaceState, action: Action): Workspa
       if (action.event.type === 'error') {
         const { askId, retryable } = action.event.payload as { askId?: unknown; retryable?: unknown };
         // Suppress late error events for asks that were already answered (by this client or Hub auto-answer)
+        // BUT only if the error is NOT retryable - retryable errors should always reopen the card
         const isAlreadyAnswered = typeof askId === 'string' && state.alreadyAnswered.has(askId);
         
-        // Reopen the card only when the Hub says the same ask can be answered again. retryable:false
-        // means the run behind it is gone (the Hub also sends ask_resolved expired), so keep it closed.
-        // Also don't reopen if this ask was already answered - the error is a late event we can ignore.
-        if (typeof askId === 'string' && askId in decisions && retryable !== false && !isAlreadyAnswered) {
+        // Reopen the card when:
+        // - retryable is not false (the Hub says this can be retried)
+        // - AND either the ask is NOT already answered, OR it IS retryable (retryable errors override already-answered)
+        if (typeof askId === 'string' && askId in decisions && retryable !== false && (!isAlreadyAnswered || retryable === true)) {
           decisions = { ...decisions };
           delete decisions[askId];
         } else if (askId === undefined && retryable !== false) {

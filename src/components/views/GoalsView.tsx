@@ -813,11 +813,20 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                         setLaunchingAuto(true);
                         try {
                           const values = planLaunch ? { ...(edited ?? {}), oneClick: oneClickBinding(planLaunch) } : edited;
-                          await respond(launchEvent, {
+                          const success = await respond(launchEvent, {
                             id: 'approve',
                             ...(values ? { values } : {}),
                           });
-                          // Note: pending state is cleared by ask_resolved event handler, not here
+                          // If respond failed (returned false), clear guards so retry is allowed
+                          if (!success) {
+                            if (askId) {
+                              autoApprovedRef.current.delete(askId);
+                            }
+                            if (pendingOneClickPlanRef.current?.askId === askId) {
+                              pendingOneClickPlanRef.current = null;
+                            }
+                          }
+                          // Note: pending state for successful approvals is cleared by ask_resolved event handler
                         } catch (error) {
                           // Clear the askId guard and pending state on failure so retry is allowed
                           if (askId) {
