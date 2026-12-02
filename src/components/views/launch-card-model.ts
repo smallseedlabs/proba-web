@@ -175,7 +175,7 @@ export function sanitizeCustomerText(text: string): string {
     .replace(/\b(?:hub\.task|proba-audit):[a-zA-Z0-9_.-]+\b/g, '')
     .replace(/\bast_[a-zA-Z0-9_-]{6,}\b/g, '')
     .replace(/\bfindings?\s+(?:`?f\d+`?|f\d+)(?:\s*(?:and|,)\s*`?brand-\d+`?)*/gi, 'page research')
-    .replace(/\bresearch[\s\/]+(?:f\d+|brand-\d+)(?:\s*,\s*(?:f\d+|brand-\d+))*\b/gi, 'research')
+    .replace(/\bresearch[\s/]+(?:f\d+|brand-\d+)(?:\s*,\s*(?:f\d+|brand-\d+))*\b/gi, 'research')
     .replace(/\(\s*(?:f\d+|brand-\d+)(?:\s*,\s*(?:f\d+|brand-\d+))*\s*\)/gi, '')
     .replace(/\bGoal caps are [\d.]+\/day and [\d.]+ total [A-Z]{3}[;,.]?\s*/gi, '')
     .replace(/\(\s*\)/g, '')

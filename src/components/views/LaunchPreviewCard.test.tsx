@@ -81,6 +81,7 @@ describe('LaunchPreviewCard plan/evidence sections never leak internals to manag
     risk: 'low' as const,
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const eventWithInternals: any = {
     kind: 'event' as const,
     seq: 1,
@@ -184,8 +185,7 @@ describe('LaunchPreviewCard never emits duplicate approvals', () => {
     // See GoalsView.tsx onLaunch handler which checks autoApprovedRef
     // to prevent sending the same askId twice.
     
-    let resolveOnLaunch: () => void;
-    const onLaunch = vi.fn().mockReturnValue(new Promise(resolve => { resolveOnLaunch = resolve; }));
+    const onLaunch = vi.fn().mockReturnValue(new Promise(() => { /* never resolves during test */ }));
 
     const ask = {
       askId: 'ask-1',
@@ -197,6 +197,7 @@ describe('LaunchPreviewCard never emits duplicate approvals', () => {
       risk: 'low' as const,
     };
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const event: any = {
       kind: 'event' as const,
       seq: 1,
