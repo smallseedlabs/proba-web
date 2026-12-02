@@ -27,9 +27,10 @@ export interface ActionRequest {
 export interface WorkspaceApi {
   state: WorkspaceState;
   sendMessage(text: string, threadId?: string): Promise<boolean>;
-  respond(event: IncomingEvent, request: ActionRequest): Promise<void>;
+  respond(event: IncomingEvent, request: ActionRequest): Promise<boolean>;
   control(action: ControlAction): Promise<boolean>;
   createGoal(input: CreateGoalInput): Promise<boolean>;
+  markAlreadyAnswered(askId: string): void;
 }
 
 const WorkspaceContext = createContext<WorkspaceApi | null>(null);
@@ -145,7 +146,7 @@ export function WorkspaceProvider({
   );
 
   const respond = useCallback(
-    async (event: IncomingEvent, request: ActionRequest) => {
+    async (event: IncomingEvent, request: ActionRequest): Promise<boolean> => {
       const ask = askPayload(event);
       const choice = (ASK_CHOICES as readonly string[]).includes(request.id)
         ? (request.id as AskDecision['choice'])
@@ -178,60 +179,87 @@ export function WorkspaceProvider({
             notify({ tone: 'danger', title: 'Could not send', description: 'Approval verification failed.' });
           }
           dispatch({ type: 'decision', askId: ask.askId, decision: null });
-          return;
+          return false;
         }
       }
 
-      if (command && typeof command.type === 'string') {
-        const basePayload = (command.payload as Record<string, unknown>) ?? {};
-        const payloadWithToken =
-          command.type === 'answer_ask' && approvalToken
-            ? { ...basePayload, approvalToken }
-            : basePayload;
-        ok = await send(command.type as OutgoingCommand['type'], payloadWithToken, event.threadId);
-      } else if (ask) {
+      try {
+        if (command && typeof command.type === 'string') {
+          const basePayload = (command.payload as Record<string, unknown>) ?? {};
+          const payloadWithToken =
+            command.type === 'answer_ask' && approvalToken
+              ? { ...basePayload, approvalToken }
+              : basePayload;
+          ok = await send(command.type as OutgoingCommand['type'], payloadWithToken, event.threadId);
+        } else if (ask) {
         const values =
           request.values ?? ((ASK_CHOICES as readonly string[]).includes(request.id) ? undefined : { answer: request.id });
-        ok = await send(
-          'answer_ask',
-          {
-            askId: ask.askId,
-            choice,
-            ...(values ? { values } : {}),
-            ...(approvalToken ? { approvalToken } : {}),
-          },
-          event.threadId
-        );
-      } else {
-        ok = true;
-      }
-
-      if (ask) {
-        dispatch({ type: 'decision', askId: ask.askId, decision: ok ? { state: 'submitted', choice } : null });
-        if (ok) {
-          notify({
-            tone: choice === 'reject' ? 'neutral' : 'success',
-            title:
-              ask.askType === 'clarify'
-                ? 'Answer sent'
-                : ask.askType === 'research_review'
-                  ? choice === 'reject'
-                    ? 'Research left unaccepted'
-                    : choice === 'edit'
-                      ? 'Research revision invalidated'
-                      : 'Research accepted (not spend)'
-                  : choice === 'reject'
-                    ? 'Request declined'
-                    : ask.askType === 'plan_approval'
-                      ? 'Plan approved'
-                      : 'Change approved',
-            description:
-              ask.askType === 'research_review'
-                ? 'This does not approve spend or launch a campaign.'
-                : ask.title,
-          });
+        try {
+          ok = await send(
+            'answer_ask',
+            {
+              askId: ask.askId,
+              choice,
+              ...(values ? { values } : {}),
+              ...(approvalToken ? { approvalToken } : {}),
+            },
+            event.threadId
+          );
+        } catch (error) {
+          // When Hub auto-answers a follow-up approval (or the client already answered it),
+          // a second attempt hits approval_expired. Treat this as non-error: the approval
+          // was already processed, so refresh state instead of showing a failure.
+          if (
+            error instanceof TransportError &&
+            error.code === 'rejected' &&
+            error.reason &&
+            /approval.*(?:expired|already.*answered|no longer pending)/i.test(error.reason)
+          ) {
+            ok = true;
+          } else {
+            throw error;
+          }
         }
+        } else {
+          ok = true;
+        }
+
+        if (ask) {
+          dispatch({ type: 'decision', askId: ask.askId, decision: ok ? { state: 'submitted', choice } : null });
+          if (ok) {
+            // Mark this ask as already answered so late error events are suppressed (only on success)
+            dispatch({ type: 'mark_already_answered', askId: ask.askId });
+            notify({
+              tone: choice === 'reject' ? 'neutral' : 'success',
+              title:
+                ask.askType === 'clarify'
+                  ? 'Answer sent'
+                  : ask.askType === 'research_review'
+                    ? choice === 'reject'
+                      ? 'Research left unaccepted'
+                      : choice === 'edit'
+                        ? 'Research revision invalidated'
+                        : 'Research accepted (not spend)'
+                    : choice === 'reject'
+                      ? 'Request declined'
+                      : ask.askType === 'plan_approval'
+                        ? 'Plan approved'
+                        : 'Change approved',
+              description:
+                ask.askType === 'research_review'
+                  ? 'This does not approve spend or launch a campaign.'
+                  : ask.title,
+            });
+          }
+        }
+      } catch (error) {
+        // Clear submitting state on any error so the ask can be retried
+        if (ask) {
+          dispatch({ type: 'decision', askId: ask.askId, decision: null });
+        }
+        throw error;
       }
+      return ok;
     },
     [send, notify, transport, onSessionExpired]
   );
@@ -286,9 +314,13 @@ export function WorkspaceProvider({
     [send, notify]
   );
 
+  const markAlreadyAnswered = useCallback((askId: string) => {
+    dispatch({ type: 'mark_already_answered', askId });
+  }, []);
+
   const api = useMemo<WorkspaceApi>(
-    () => ({ state, sendMessage, respond, control, createGoal }),
-    [state, sendMessage, respond, control, createGoal]
+    () => ({ state, sendMessage, respond, control, createGoal, markAlreadyAnswered }),
+    [state, sendMessage, respond, control, createGoal, markAlreadyAnswered]
   );
 
   return <WorkspaceContext.Provider value={api}>{children}</WorkspaceContext.Provider>;

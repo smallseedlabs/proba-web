@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Pencil, Rocket, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { AskPayload } from '../../lib/protocol';
-import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, formatMinimumField, formatMinimumSource, planGrounding, planLaunchOf, primaryActionLabel, customerFacingText, sanitizeCustomerText, targetingLabel } from './launch-card-model';
+import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, formatMinimumField, formatMinimumSource, planGrounding, planLaunchOf, primaryActionLabel, customerFacingText, targetingLabel } from './launch-card-model';
 import type { IncomingEvent } from '../../lib/transport';
 import { formatCurrency } from '../../lib/utils/format';
 import { cn } from '../../lib/utils/cn';
@@ -590,7 +590,7 @@ export function LaunchPreviewCard({
                 <dt className="font-semibold text-[#0B0D12]">Why Proba chose this</dt>
                 {rationale && (
                   <dd className="mt-1 text-slate-600 break-words">
-                    <RichText text={sanitizeCustomerText(rationale)} className="text-caption text-slate-600" />
+                    <RichText text={customerFacingText(rationale, { managed: isInstantManaged })} className="text-caption text-slate-600" />
                   </dd>
                 )}
                 {planReasons.length > 0 && (
@@ -598,7 +598,7 @@ export function LaunchPreviewCard({
                     {planReasons.map((r) => (
                       <li key={r.key}>
                         <span className="font-semibold capitalize text-[#0B0D12]">{r.key.replace(/_/g, ' ')}:</span>{' '}
-                        {sanitizeCustomerText(r.reason)}
+                        {customerFacingText(r.reason, { managed: isInstantManaged })}
                       </li>
                     ))}
                   </ul>
@@ -620,8 +620,8 @@ export function LaunchPreviewCard({
                 ) : (
                   <ul className="mt-1.5 space-y-1 text-[12px] text-slate-600 break-words">
                     {grounding.evidence.map((e, i) => {
-                      const cleanRef = sanitizeCustomerText(e.ref);
-                      const cleanNote = e.note ? sanitizeCustomerText(e.note) : '';
+                      const cleanRef = customerFacingText(e.ref, { managed: isInstantManaged });
+                      const cleanNote = e.note ? customerFacingText(e.note, { managed: isInstantManaged }) : '';
                       return (
                         <li key={`${e.ref}-${i}`}>
                           <span className="font-semibold capitalize text-[#0B0D12]">{e.decision.replace(/_/g, ' ')}:</span>{' '}
@@ -644,7 +644,7 @@ export function LaunchPreviewCard({
                       const sourceLabel = formatMinimumSource(m.source, m.platform);
                       const fieldLabel = formatMinimumField(m.field);
                       const metaParts = [sourceLabel, fieldLabel].filter(Boolean);
-                      const cleanNote = m.note ? sanitizeCustomerText(m.note) : '';
+                      const cleanNote = m.note ? customerFacingText(m.note, { managed: isInstantManaged }) : '';
                       return (
                         <li key={`${m.platform ?? 'plat'}-${i}`}>
                           <span className="font-semibold capitalize text-[#0B0D12]">{m.platform ?? 'platform'}:</span>{' '}
@@ -729,9 +729,9 @@ export function LaunchPreviewCard({
         <button
           type="button"
           disabled={submitting || (!hasConnectedPlatform && !isInstantManaged)}
-          onClick={() => {
+          onClick={async () => {
             const hasEdits = headline !== initialHeadline || body !== initialBody || imageUrl !== initialImage;
-            void onLaunch(hasEdits ? { headline, body, imageUrl: imageUrl || undefined } : undefined);
+            await onLaunch(hasEdits ? { headline, body, imageUrl: imageUrl || undefined } : undefined);
           }}
           className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-6 py-2.5 text-body font-semibold text-white shadow-sm transition hover:bg-[#1D4ED8] disabled:opacity-50"
         >

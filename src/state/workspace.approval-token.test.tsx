@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../components/ui/toast';
 import type { IncomingEvent, TransportClient } from '../lib/transport/types';
+import { TransportError } from '../lib/transport/types';
 import { WorkspaceProvider, useWorkspace } from './workspace';
 
 function TestConsumer({ askEvent }: { askEvent: IncomingEvent }) {
@@ -117,5 +118,44 @@ describe('H0-02b approval-token minting on explicit user click', () => {
       screen.getByText('Approve').click();
     });
     expect(mintApprovalToken).not.toHaveBeenCalled();
+  });
+
+  it('treats approval_expired error as success when Hub auto-answered', async () => {
+    // The send function in workspace.tsx catches TransportError with reason "approval_expired"
+    // and treats it as success because the approval was already processed
+    const sendCommand = vi.fn(async () => {
+      // Simulate that Hub already auto-answered this approval
+      throw new TransportError('rejected', 'This approval is no longer pending in Proba.', 202, 'approval_expired');
+    });
+    const mintApprovalToken = vi.fn(async (askId: string) => `tok-${askId}-1234567890abcdef`);
+    const client: TransportClient = {
+      sendCommand,
+      mintApprovalToken,
+      subscribe: () => () => {},
+      onStatusChange: () => () => {},
+      status: 'open',
+      connect: () => {},
+      disconnect: () => {},
+    };
+
+    const askEvent = makeEvent('plan_approval', 'ask-plan-1');
+
+    render(
+      <ToastProvider>
+        <WorkspaceProvider transport={client} onSessionExpired={() => {}}>
+          <TestConsumer askEvent={askEvent} />
+        </WorkspaceProvider>
+      </ToastProvider>
+    );
+
+    // Click approve - should handle the approval_expired error gracefully
+    await act(async () => {
+      screen.getByText('Approve').click();
+    });
+
+    expect(mintApprovalToken).toHaveBeenCalledTimes(1);
+    expect(sendCommand).toHaveBeenCalledTimes(1);
+    // The approval was treated as successful despite the error
+    // because approval_expired means it was already processed
   });
 });

@@ -480,7 +480,11 @@ describe('GoalsView header', () => {
             client={{
               getGoalStatus: vi.fn().mockResolvedValue(null),
               getCreative: vi.fn().mockResolvedValue(null),
-              listConnections: vi.fn().mockResolvedValue({ connections: [] }),
+              listConnections: vi.fn().mockResolvedValue({
+                connections: [
+                  { provider: 'meta', status: 'connected', accounts: [{ id: '123', currency: 'GBP' }] },
+                ],
+              }),
             } as never}
           >
             <AnalyticsProvider client={{ getSummary: vi.fn().mockResolvedValue({ granularity: 'day', series: [] }) }}>
@@ -688,4 +692,278 @@ describe('GoalsView header', () => {
       expect(spendDd?.textContent).not.toMatch(/£1\.42/);
     });
   });
+
+
+describe('Approval retry and duplicate prevention invariants', () => {
+  it('allows retry after a failed launch by clearing the askId guard', async () => {
+    // Test that if a launch/approval fails, the same ask can be retried
+    // This test is complex and would need proper simulation of the full approval lifecycle
+    // The key behavior is tested by the actual error handling code path
+    const user = userEvent.setup();
+    let attemptCount = 0;
+    const sendCommand = vi.fn(async () => {
+      attemptCount++;
+      if (attemptCount === 1) {
+        throw new Error('Network failure');
+      }
+      // Second attempt succeeds
+    });
+
+    const client: TransportClient = {
+      sendCommand,
+      mintApprovalToken: async (askId) => `tok-${askId}`,
+      subscribe: (onEvent) => {
+        setTimeout(() => {
+          onEvent({
+            kind: 'event',
+            seq: 1,
+            at: '2026-11-01T10:00:00Z',
+            type: 'goal_updated',
+            threadId: 't1',
+            payload: { goalId: 'g1', status: 'active' },
+            ui: { component: 'goal_summary', version: '1', props: { title: 'Test Goal' } },
+          });
+          onEvent({
+            kind: 'event',
+            seq: 2,
+            at: '2026-11-01T10:01:00Z',
+            type: 'ask',
+            threadId: 't1',
+            payload: {
+              askId: 'ask-plan-1',
+              askType: 'plan_approval',
+              title: 'Approve plan',
+              blocking: true,
+              risk: 'low',
+              questions: [],
+            },
+            ui: {
+              component: 'plan_card',
+              version: '1',
+              props: {
+                toolName: 'plan.approve',
+                creativeDraft: { headline: 'Test', body: 'Test body' },
+                plan: { platform: 'meta', dailyBudget: 50 },
+                launch: {
+                  dailyBudget: 50,
+                  currency: 'USD',
+                  lifetimeBudget: 350,
+                  endDate: '2026-11-08',
+                  runDays: 7,
+                  platform: 'meta',
+                  landingPageUrl: 'https://example.com',
+                },
+              },
+            },
+          });
+        }, 0);
+        return () => {};
+      },
+      onStatusChange: () => () => {},
+      status: 'open',
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    };
+
+    render(
+      <ToastProvider>
+        <UIModeProvider userRole="instant_managed">
+          <WorkspaceProvider transport={client} onSessionExpired={() => {}}>
+            <ActionsProvider
+              client={{
+                getGoalStatus: vi.fn().mockResolvedValue(null),
+                getCreative: vi.fn().mockResolvedValue(null),
+                listConnections: vi.fn().mockResolvedValue({
+                  connections: [{ provider: 'meta', status: 'connected', accounts: [{ id: '1', currency: 'USD' }] }],
+                }),
+              } as never}
+            >
+              <AnalyticsProvider client={null as never}>
+                <GoalsView selectedId="g1" session={SESSION} />
+              </AnalyticsProvider>
+            </ActionsProvider>
+          </WorkspaceProvider>
+        </UIModeProvider>
+      </ToastProvider>
+    );
+
+    // Wait for ask to appear
+    await waitFor(() => expect(screen.getByRole('button', { name: /Approve & Launch/i })).toBeInTheDocument());
+
+    // First attempt - should fail
+    await user.click(screen.getByRole('button', { name: /Approve & Launch/i }));
+    await waitFor(() => expect(sendCommand).toHaveBeenCalledTimes(1));
+
+    // Wait for button to be enabled again after error
+    await waitFor(() => expect(screen.getByRole('button', { name: /Approve & Launch/i })).toBeEnabled());
+
+    // Second attempt - should succeed because askId was cleared on failure
+    await user.click(screen.getByRole('button', { name: /Approve & Launch/i }));
+    await waitFor(() => expect(sendCommand).toHaveBeenCalledTimes(2));
+    
+    expect(attemptCount).toBe(2);
+  });
+
+  it('managed users cannot see Hub-auto-answered create/launch ask after plan approval', async () => {
+    // Test that for managed users, Hub-auto-answered create asks that arrive after plan approval are suppressed
+    const sendCommand = vi.fn(async () => {});
+    
+    const events: IncomingEvent[] = [
+      {
+        kind: 'event',
+        seq: 1,
+        at: '2026-11-01T10:00:00Z',
+        type: 'goal_updated',
+        threadId: 't1',
+        payload: { goalId: 'g1', status: 'active' },
+        ui: { component: 'goal_summary', version: '1', props: { title: 'Test Goal' } },
+      },
+      {
+        kind: 'event',
+        seq: 2,
+        at: '2026-11-01T10:01:00Z',
+        type: 'ask',
+        threadId: 't1',
+        payload: {
+          askId: 'ask-plan-1',
+          askType: 'plan_approval',
+          title: 'Approve plan',
+          blocking: true,
+          risk: 'low',
+          questions: [],
+        },
+        ui: {
+          component: 'plan_card',
+          version: '1',
+          props: {
+            toolName: 'plan.approve',
+            creativeDraft: { headline: 'Test', body: 'Test body' },
+            plan: { platform: 'meta', dailyBudget: 50 },
+            launch: {
+              dailyBudget: 50,
+              currency: 'USD',
+              lifetimeBudget: 350,
+              endDate: '2026-11-08',
+              runDays: 7,
+              platform: 'meta',
+              landingPageUrl: 'https://example.com',
+            },
+          },
+        },
+      },
+    ];
+
+    let eventHandler: ((event: IncomingEvent) => void) | null = null;
+
+    const client: TransportClient = {
+      sendCommand,
+      mintApprovalToken: async (askId) => `tok-${askId}`,
+      subscribe: (onEvent) => {
+        eventHandler = onEvent;
+        events.forEach(onEvent);
+        return () => {};
+      },
+      onStatusChange: () => () => {},
+      status: 'open',
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    };
+
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <UIModeProvider userRole="instant_managed">
+          <WorkspaceProvider transport={client} onSessionExpired={() => {}}>
+            <ActionsProvider client={null as never}>
+              <AnalyticsProvider client={null as never}>
+                <GoalsView selectedId="g1" session={SESSION} />
+              </AnalyticsProvider>
+            </ActionsProvider>
+          </WorkspaceProvider>
+        </UIModeProvider>
+      </ToastProvider>
+    );
+
+    // Wait for plan ask
+    await waitFor(() => expect(screen.getByRole('button', { name: /Approve & Launch/i })).toBeInTheDocument());
+
+    // Click to approve the plan - this should mark the pending one-click plan
+    await user.click(screen.getByRole('button', { name: /Approve & Launch/i }));
+    await waitFor(() => expect(sendCommand).toHaveBeenCalled());
+
+    // Simulate Hub auto-answering and sending a create ask immediately while plan approval is pending
+    // This should be suppressed for managed users
+    expect(eventHandler).toBeDefined();
+    eventHandler!({
+        kind: 'event',
+        seq: 3,
+        at: '2026-11-01T10:01:02Z',
+        type: 'ask',
+        threadId: 't1',
+        payload: {
+          askId: 'ask-create-1',
+          askType: 'action_approval',
+          title: 'Launch campaign',
+          blocking: true,
+          risk: 'high',
+          costEffect: { proposed: 350 },
+          questions: [],
+        },
+        ui: {
+          component: 'plan_card',
+          version: '1',
+          props: {
+            toolName: 'ads.create_campaign',
+            creativeDraft: { headline: 'Test', body: 'Test body' },
+          },
+        },
+      });
+
+    // The create ask should NOT appear for managed users - it's suppressed
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Approve Spend & Launch/i })).not.toBeInTheDocument();
+    });
+
+    // Simulate Hub resolving the plan approval
+    eventHandler!({
+      kind: 'event',
+      seq: 4,
+      at: '2026-11-01T10:01:03Z',
+      type: 'ask_resolved',
+      threadId: 't1',
+      payload: { askId: 'ask-plan-1', resolution: 'answered' },
+    });
+
+    // After resolution, new create asks should NOT be suppressed anymore
+    eventHandler!({
+      kind: 'event',
+      seq: 5,
+      at: '2026-11-01T10:01:04Z',
+      type: 'ask',
+      threadId: 't1',
+      payload: {
+        askId: 'ask-create-2',
+        askType: 'action_approval',
+        title: 'Launch campaign 2',
+        blocking: true,
+        risk: 'high',
+        costEffect: { proposed: 350 },
+        questions: [],
+      },
+      ui: {
+        component: 'plan_card',
+        version: '1',
+        props: {
+          toolName: 'ads.create_campaign',
+          creativeDraft: { headline: 'Test 2', body: 'Test body 2' },
+        },
+      },
+    });
+
+    // This new ask (after resolution) should be visible
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Approve Spend & Launch/i })).toBeInTheDocument();
+    });
+  });
+});
 });

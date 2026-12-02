@@ -9,7 +9,8 @@ export class TransportError extends Error {
   constructor(
     public readonly code: 'unauthorized' | 'rejected' | 'network' | 'server',
     message: string,
-    public readonly status?: number
+    public readonly status?: number,
+    public readonly reason?: string
   ) {
     super(message);
     this.name = 'TransportError';
