@@ -184,6 +184,37 @@ export function sanitizeCustomerText(text: string): string {
     .trim();
 }
 
+const URL_RE = /\bhttps?:\/\/[^\s)>\]]+/gi;
+/** Engineering details a one-click (managed) user must never see: env/config names, error codes, tool verbs. */
+const INTERNAL_DETAIL_RES: RegExp[] = [
+  /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/, // ENV_VAR / CONFIG_FLAG names
+  /\b[a-z][a-z0-9]*_[a-z0-9_]+\b/, // snake_case error codes (research_unconfigured, web_lookup_budget_reached)
+  /\b(?:creative|research|ads|web|plan|page|geo|fx|hub|memory|context|media|run|goal|audit)\.[a-z][a-z_]*\b/, // tool verbs
+  /\b(?:hub card|gateway|operator\.env|env(?:ironment)? var(?:iable)?s?|stack trace|tool call|HTTP \d{3})\b/i,
+];
+
+export const MANAGED_RESEARCH_FALLBACK =
+  "We couldn't finish reading your page to prepare the ad. This is a problem on our side, so there is nothing you need to change. Nothing has been launched or charged. Please try again in a few minutes, or use a different link.";
+export const MANAGED_GENERIC_FALLBACK =
+  'Something went wrong on our side while preparing your campaign. Nothing has been launched or charged. Please try again in a few minutes. If it keeps happening, try a different link or describe your product below.';
+
+/** True when text (after the usual sanitization, URLs ignored) still carries engineering details. */
+export function hasInternalDetails(text: string): boolean {
+  const probe = sanitizeCustomerText(text).replace(URL_RE, ' ');
+  return INTERNAL_DETAIL_RES.some((re) => re.test(probe));
+}
+
+/**
+ * Customer-facing text for a card. Operators get the sanitized text (internals stay visible to them).
+ * Managed (one-click) users never see config names, error codes or tool verbs: any such reply is
+ * replaced with a plain, actionable message; the raw text stays in operator views and logs.
+ */
+export function customerFacingText(text: string, opts: { managed?: boolean } = {}): string {
+  const cleaned = sanitizeCustomerText(text);
+  if (!opts.managed || !hasInternalDetails(text)) return cleaned;
+  return /research|landing page|your page|citation/i.test(text) ? MANAGED_RESEARCH_FALLBACK : MANAGED_GENERIC_FALLBACK;
+}
+
 export function formatMinimumSource(source: string | undefined, platform?: string): string | undefined {
   if (!source) return undefined;
   if (source === 'platform_api') return platform === 'reddit' ? 'Reddit API' : 'Meta API';

@@ -24,7 +24,7 @@ import { Composer, ThreadView } from './Thread';
 import { NewGoalDialog } from './NewGoalDialog';
 import { GoalStatusPanel } from './GoalStatusPanel';
 import { GeoVisibilityPanel } from './GeoVisibilityPanel';
-import { goalLandingPageUrlFromAsks, oneClickBinding, planLaunchOf, sanitizeCustomerText } from './launch-card-model';
+import { goalLandingPageUrlFromAsks, customerFacingText, oneClickBinding, planLaunchOf, sanitizeCustomerText } from './launch-card-model';
 import { LaunchPreviewCard } from './LaunchPreviewCard';
 import { MagicPromptCanvas } from './MagicPromptCanvas';
 import { summarizePlatformLaunch } from './platform-status-model';
@@ -706,7 +706,7 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                 <div className={cn('mx-auto w-full min-w-0 space-y-5', mode === 'auto' ? 'max-w-[1600px]' : 'max-w-4xl')}>
                   {latestError && (mode === 'controlled' || hasLiveCampaigns) && (
                     <Callout tone="danger" role="alert">
-                      <span className="font-semibold">Launch failed:</span> {sanitizeCustomerText(latestError.message)}
+                      <span className="font-semibold">Launch failed:</span> {customerFacingText(latestError.message, { managed: userRole === 'instant_managed' })}
                     </Callout>
                   )}
                   {mode === 'auto' && !hasLiveCampaigns && (
