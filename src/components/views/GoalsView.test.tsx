@@ -407,7 +407,7 @@ describe('GoalsView header', () => {
     expect(answeredIds.filter((id) => id === 'ask_plan')).toHaveLength(1);
   });
 
-  it.skip('surfaces launch error events immediately on LaunchPreviewCard and clears submitting/publishing state', async () => {
+  it('surfaces launch error events immediately on LaunchPreviewCard and clears submitting/publishing state', async () => {
     const user = userEvent.setup();
     mockMatchMedia(false);
     let emit: ((e: IncomingEvent) => void) | null = null;
@@ -480,7 +480,11 @@ describe('GoalsView header', () => {
             client={{
               getGoalStatus: vi.fn().mockResolvedValue(null),
               getCreative: vi.fn().mockResolvedValue(null),
-              listConnections: vi.fn().mockResolvedValue({ connections: [] }),
+              listConnections: vi.fn().mockResolvedValue({
+                connections: [
+                  { provider: 'meta', status: 'connected', accounts: [{ id: '123', currency: 'GBP' }] },
+                ],
+              }),
             } as never}
           >
             <AnalyticsProvider client={{ getSummary: vi.fn().mockResolvedValue({ granularity: 'day', series: [] }) }}>
@@ -691,7 +695,7 @@ describe('GoalsView header', () => {
 
 
 describe('Approval retry and duplicate prevention invariants', () => {
-  it.skip('allows retry after a failed launch by clearing the askId guard', async () => {
+  it('allows retry after a failed launch by clearing the askId guard', async () => {
     // Test that if a launch/approval fails, the same ask can be retried
     // This test is complex and would need proper simulation of the full approval lifecycle
     // The key behavior is tested by the actual error handling code path
@@ -765,7 +769,15 @@ describe('Approval retry and duplicate prevention invariants', () => {
       <ToastProvider>
         <UIModeProvider userRole="instant_managed">
           <WorkspaceProvider transport={client} onSessionExpired={() => {}}>
-            <ActionsProvider client={null as never}>
+            <ActionsProvider
+              client={{
+                getGoalStatus: vi.fn().mockResolvedValue(null),
+                getCreative: vi.fn().mockResolvedValue(null),
+                listConnections: vi.fn().mockResolvedValue({
+                  connections: [{ provider: 'meta', status: 'connected', accounts: [{ id: '1', currency: 'USD' }] }],
+                }),
+              } as never}
+            >
               <AnalyticsProvider client={null as never}>
                 <GoalsView selectedId="g1" session={SESSION} />
               </AnalyticsProvider>
@@ -789,7 +801,7 @@ describe('Approval retry and duplicate prevention invariants', () => {
     expect(attemptCount).toBe(2);
   });
 
-  it.skip('managed users cannot see Hub-auto-answered create/launch ask after plan approval', async () => {
+  it('managed users cannot see Hub-auto-answered create/launch ask after plan approval', async () => {
     // Test that for managed users, Hub-auto-answered create asks that arrive after plan approval are suppressed
     const sendCommand = vi.fn(async () => {});
     
@@ -876,7 +888,7 @@ describe('Approval retry and duplicate prevention invariants', () => {
     await user.click(screen.getByRole('button', { name: /Approve & Launch/i }));
     await waitFor(() => expect(sendCommand).toHaveBeenCalled());
 
-    // Simulate Hub auto-answering and sending a create ask immediately (< 10s window)
+    // Simulate Hub auto-answering and sending a create ask immediately while plan approval is pending
     // This should be suppressed for managed users
     expect(eventHandler).toBeDefined();
     eventHandler!({
@@ -905,8 +917,50 @@ describe('Approval retry and duplicate prevention invariants', () => {
       });
 
     // The create ask should NOT appear for managed users - it's suppressed
-    await new Promise(resolve => setTimeout(resolve, 100));
-    expect(screen.queryByRole('button', { name: /Approve Spend & Launch/i })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Approve Spend & Launch/i })).not.toBeInTheDocument();
+    });
+
+    // Simulate Hub resolving the plan approval
+    eventHandler!({
+      kind: 'event',
+      seq: 4,
+      at: '2026-11-01T10:01:03Z',
+      type: 'ask_resolved',
+      threadId: 't1',
+      payload: { askId: 'ask-plan-1', resolution: 'answered' },
+    });
+
+    // After resolution, new create asks should NOT be suppressed anymore
+    eventHandler!({
+      kind: 'event',
+      seq: 5,
+      at: '2026-11-01T10:01:04Z',
+      type: 'ask',
+      threadId: 't1',
+      payload: {
+        askId: 'ask-create-2',
+        askType: 'action_approval',
+        title: 'Launch campaign 2',
+        blocking: true,
+        risk: 'high',
+        costEffect: { proposed: 350 },
+        questions: [],
+      },
+      ui: {
+        component: 'plan_card',
+        version: '1',
+        props: {
+          toolName: 'ads.create_campaign',
+          creativeDraft: { headline: 'Test 2', body: 'Test body 2' },
+        },
+      },
+    });
+
+    // This new ask (after resolution) should be visible
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Approve Spend & Launch/i })).toBeInTheDocument();
+    });
   });
 });
 });

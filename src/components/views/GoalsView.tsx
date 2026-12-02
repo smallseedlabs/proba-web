@@ -345,8 +345,20 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
     }
   }, [goals]);
 
-  // Track when we submit a one-click plan approval, so we can hide the Hub-auto-answered create ask
-  const pendingOneClickPlanRef = useRef<{ goalId: string; submittedAt: number } | null>(null);
+  // Track pending one-click plan approval askId, so we can hide the Hub-auto-answered create ask
+  const pendingOneClickPlanRef = useRef<{ goalId: string; askId: string } | null>(null);
+
+  // Clear pending plan approval when ask_resolved event arrives
+  useEffect(() => {
+    if (!pendingOneClickPlanRef.current) return;
+    const { askId: pendingAskId } = pendingOneClickPlanRef.current;
+    const resolved = state.events.find(
+      (e) => e.type === 'ask_resolved' && (e.payload as { askId?: string }).askId === pendingAskId
+    );
+    if (resolved) {
+      pendingOneClickPlanRef.current = null;
+    }
+  }, [state.events]);
 
   // In 1-Click Auto Mode, only auto-advance non-spend prerequisites (URL attach & research review).
   // plan_approval, ads.create_campaign, and action_approval always require an explicit user click (H0-01).
@@ -358,11 +370,10 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
       const uiProps = (ev.ui?.props ?? {}) as Record<string, unknown>;
       const toolName = typeof uiProps.toolName === 'string' ? uiProps.toolName : '';
       
-      // For managed users, suppress Hub-auto-answered create/launch asks that arrive after a one-click plan approval
+      // For managed users, suppress Hub-auto-answered create/launch asks that arrive while a one-click plan approval is pending
       if (userRole === 'instant_managed' && pendingOneClickPlanRef.current?.goalId === selected.goalId) {
-        const elapsed = Date.now() - pendingOneClickPlanRef.current.submittedAt;
-        // If a create/launch ask appears within 10s of one-click plan approval, it's likely Hub-auto-answered
-        if (elapsed < 10000 && ask.askType === 'action_approval' && toolName === 'ads.create_campaign') {
+        // If a create/launch ask appears while plan approval is in-progress, it's Hub-auto-answered
+        if (ask.askType === 'action_approval' && toolName === 'ads.create_campaign') {
           autoApprovedRef.current.add(ask.askId);
           markAlreadyAnswered(ask.askId); // Mark so late error events are suppressed
           continue; // Don't show this ask to managed users
@@ -795,8 +806,8 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                         const launchProps = (launchEvent.ui?.props ?? {}) as Record<string, unknown>;
                         const planLaunch = launchProps.toolName === 'ads.create_campaign' ? null : planLaunchOf(launchProps);
                         const isOneClickPlan = planLaunch !== null;
-                        if (isOneClickPlan && userRole === 'instant_managed') {
-                          pendingOneClickPlanRef.current = { goalId: selected.goalId, submittedAt: Date.now() };
+                        if (isOneClickPlan && userRole === 'instant_managed' && askId) {
+                          pendingOneClickPlanRef.current = { goalId: selected.goalId, askId };
                         }
                         
                         setLaunchingAuto(true);
@@ -806,16 +817,13 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                             id: 'approve',
                             ...(values ? { values } : {}),
                           });
-                          // Clear pending state on success
-                          if (pendingOneClickPlanRef.current?.goalId === selected.goalId) {
-                            pendingOneClickPlanRef.current = null;
-                          }
+                          // Note: pending state is cleared by ask_resolved event handler, not here
                         } catch (error) {
-                          // Clear the askId and pending state on failure so retry is allowed
+                          // Clear the askId guard and pending state on failure so retry is allowed
                           if (askId) {
                             autoApprovedRef.current.delete(askId);
                           }
-                          if (pendingOneClickPlanRef.current?.goalId === selected.goalId) {
+                          if (pendingOneClickPlanRef.current?.askId === askId) {
                             pendingOneClickPlanRef.current = null;
                           }
                           throw error;
