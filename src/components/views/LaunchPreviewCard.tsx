@@ -155,7 +155,7 @@ export function LaunchPreviewCard({
           <Callout tone="danger" role="alert" className="mt-3">
             <span className="font-semibold">Launch failed:</span> {sanitizeCustomerText(errorText)}
           </Callout>
-          {onConnectPlatform && !hasConnectedPlatform && !isInstantManaged && (
+          {onConnectPlatform && !hasConnectedPlatform && (
             <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -289,7 +289,7 @@ export function LaunchPreviewCard({
           <div className="mt-2 rounded-xl border border-red-100 bg-red-50/70 p-3.5 text-body text-red-800">
             <RichText text={liveMessage || 'The agent encountered an error while preparing this campaign.'} className="text-red-800" />
           </div>
-          {onConnectPlatform && !hasConnectedPlatform && !isInstantManaged && (
+          {onConnectPlatform && !hasConnectedPlatform && (
             <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -663,9 +663,11 @@ export function LaunchPreviewCard({
             </div>
           </dl>
 
-          {!hasConnectedPlatform && !isInstantManaged && onConnectPlatform && (
+          {!hasConnectedPlatform && onConnectPlatform && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-              <p className="text-caption font-semibold text-amber-900">Connect an ad platform to publish</p>
+              <p className="text-caption font-semibold text-amber-900">
+                {isInstantManaged ? 'Connect Meta or Reddit to log in your platform accounts' : 'Connect an ad platform to publish'}
+              </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={() => onConnectPlatform('meta')}>
                   Connect Meta
