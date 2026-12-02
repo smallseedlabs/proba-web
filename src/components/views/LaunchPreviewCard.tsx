@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Pencil, Rocket, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { AskPayload } from '../../lib/protocol';
-import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, formatMinimumField, formatMinimumSource, planGrounding, planLaunchOf, primaryActionLabel, sanitizeCustomerText, targetingLabel } from './launch-card-model';
+import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, formatMinimumField, formatMinimumSource, planGrounding, planLaunchOf, primaryActionLabel, customerFacingText, sanitizeCustomerText, targetingLabel } from './launch-card-model';
 import type { IncomingEvent } from '../../lib/transport';
 import { formatCurrency } from '../../lib/utils/format';
 import { cn } from '../../lib/utils/cn';
@@ -153,7 +153,7 @@ export function LaunchPreviewCard({
           </div>
           <h2 className="mt-3 text-xl font-bold text-[#09090B]">{goalTitle}</h2>
           <Callout tone="danger" role="alert" className="mt-3">
-            <span className="font-semibold">Launch failed:</span> {sanitizeCustomerText(errorText)}
+            <span className="font-semibold">Launch failed:</span> {customerFacingText(errorText, { managed: isInstantManaged })}
           </Callout>
           {onConnectPlatform && !hasConnectedPlatform && (
             <div className="mt-4 flex flex-wrap gap-2">
@@ -201,7 +201,7 @@ export function LaunchPreviewCard({
           </div>
           <h2 className="text-xl font-bold text-[#09090B]">{goalTitle}</h2>
           <div className="rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] p-4 text-body text-slate-700 leading-relaxed">
-            <RichText text={sanitizeCustomerText(assistantReply)} className="text-slate-700" />
+            <RichText text={customerFacingText(assistantReply, { managed: isInstantManaged })} className="text-slate-700" />
           </div>
           {onReply && (
             <form
@@ -493,7 +493,7 @@ export function LaunchPreviewCard({
 
       {launchError && (
         <Callout tone="danger" role="alert" className="mt-4">
-          <span className="font-semibold">Launch failed:</span> {sanitizeCustomerText(launchError)}
+          <span className="font-semibold">Launch failed:</span> {customerFacingText(launchError, { managed: isInstantManaged })}
         </Callout>
       )}
 

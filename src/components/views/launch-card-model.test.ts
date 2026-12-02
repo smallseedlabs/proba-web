@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AskPayload } from '../../lib/protocol';
-import { formatMinimumField, formatMinimumSource, planGrounding, SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, goalLandingPageUrlFromAsks, isLaunchAsk, oneClickBinding, planLaunchOf, primaryActionLabel, sanitizeCustomerText, targetingLabel } from './launch-card-model';
+import { formatMinimumField, formatMinimumSource, planGrounding, SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, goalLandingPageUrlFromAsks, isLaunchAsk, oneClickBinding, planLaunchOf, primaryActionLabel, sanitizeCustomerText, targetingLabel, customerFacingText, hasInternalDetails, MANAGED_RESEARCH_FALLBACK } from './launch-card-model';
 
 const ask = (extra: Record<string, unknown> = {}) => ({ askId: 'a1', askType: 'action_approval', title: 't', ...extra }) as unknown as AskPayload;
 const URL = 'https://example.com/post/1';
@@ -118,5 +118,21 @@ describe('plan grounding on the card', () => {
     expect(planGrounding({})).toEqual({ confidence: null, evidence: [] });
     const g = planGrounding({ confidence: 'low', evidence: [{ decision: 'platforms', source: 'research', ref: 'f1' }, { decision: 'x', source: 'guess', ref: 'y' }] });
     expect(g).toEqual({ confidence: 'low', evidence: [{ decision: 'platforms', source: 'research', ref: 'f1' }] });
+  });
+});
+
+describe('customerFacingText (managed users never see internals)', () => {
+  it('replaces env var names, error codes and tool verbs with plain language for managed users', () => {
+    const out = customerFacingText('research.gather failed research_unconfigured (RESEARCH_HTTP_FETCH is off)', { managed: true });
+    expect(out).toBe(MANAGED_RESEARCH_FALLBACK);
+    expect(out).not.toMatch(/[A-Z]+_[A-Z_]+|[a-z]+_[a-z_]+|research\.gather/);
+  });
+  it('passes plain replies through and ignores underscores inside URLs', () => {
+    const plain = 'What product does https://example.com/my_shop sell?';
+    expect(hasInternalDetails(plain)).toBe(false);
+    expect(customerFacingText(plain, { managed: true })).toBe(plain);
+  });
+  it('leaves operator text detailed', () => {
+    expect(customerFacingText('RESEARCH_HTTP_FETCH is off')).toBe('RESEARCH_HTTP_FETCH is off');
   });
 });
