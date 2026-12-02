@@ -2,12 +2,13 @@ import { useId, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import type { CreativeAsset } from '../../lib/actions/client';
 import { useActionsClient } from '../../state/actions';
+import { useUIMode } from '../../state/ui-mode';
 import { Button } from '../ui/button';
 import { Card, CardBody, CardFooter, CardHeader } from '../ui/card';
 import { Callout } from '../ui/feedback';
 import { FieldError, FieldHint, Input, Label, NativeSelect, Textarea } from '../ui/field';
 import { formatCurrency } from '../../lib/utils/format';
-import { formatMinimumField, formatMinimumSource, planLaunchOf, sanitizeCustomerText } from '../views/launch-card-model';
+import { customerFacingText, formatMinimumField, formatMinimumSource, planLaunchOf } from '../views/launch-card-model';
 import { RiskBadge } from './cards';
 import type { ComponentRendererProps } from './types';
 import {
@@ -25,6 +26,8 @@ import {
  * edits) as the goal's post copy; nothing is posted or spent from this card. Rejecting saves nothing.
  */
 export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolved, error: externalError }: ComponentRendererProps) {
+  const { userRole } = useUIMode();
+  const isManaged = userRole === 'instant_managed';
   const props = ui.props as {
     title?: string;
     description?: string;
@@ -481,7 +484,7 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
             <p className="text-caption font-medium uppercase tracking-wide text-muted-foreground">Why Proba chose these</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body break-words">
               {Object.entries(plan.reasons).map(([field, reason]) => (
-                <li key={field}>{sanitizeCustomerText(reason)}</li>
+                <li key={field}>{customerFacingText(reason, { managed: isManaged })}</li>
               ))}
             </ul>
           </div>
@@ -497,8 +500,8 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
             {plan.evidence && plan.evidence.length > 0 ? (
               <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body break-words">
                 {plan.evidence.map((e, idx) => {
-                  const cleanRef = e.ref ? sanitizeCustomerText(e.ref) : '';
-                  const cleanNote = e.note ? sanitizeCustomerText(e.note) : '';
+                  const cleanRef = e.ref ? customerFacingText(e.ref, { managed: isManaged }) : '';
+                  const cleanNote = e.note ? customerFacingText(e.note, { managed: isManaged }) : '';
                   return (
                     <li key={`${e.ref ?? 'ev'}-${idx}`}>
                       <span className="font-medium capitalize">{(e.decision ?? 'decision').replace(/_/g, ' ')}:</span>{' '}
@@ -524,7 +527,7 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
                 const sourceLabel = formatMinimumSource(m.source, m.platform);
                 const fieldLabel = formatMinimumField(m.field);
                 const metaParts = [sourceLabel, fieldLabel].filter(Boolean);
-                const cleanNote = m.note ? sanitizeCustomerText(m.note) : '';
+                const cleanNote = m.note ? customerFacingText(m.note, { managed: isManaged }) : '';
                 return (
                   <li key={`${m.platform ?? 'min'}-${idx}`}>
                     <span className="font-medium capitalize">{m.platform ?? 'platform'}:</span>{' '}
@@ -540,7 +543,7 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
         {draft.rationale && (
           <p className="text-body text-muted-foreground break-words">
             <span className="font-medium text-foreground">Why this angle: </span>
-            {sanitizeCustomerText(draft.rationale)}
+            {customerFacingText(draft.rationale, { managed: isManaged })}
           </p>
         )}
         {draft.claims && draft.claims.length > 0 && (
@@ -548,10 +551,10 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
             <p className="text-caption font-medium uppercase tracking-wide text-muted-foreground">Claims and their research source</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body break-words">
               {draft.claims.map((c) => {
-                const cleanFindingId = sanitizeCustomerText(c.findingId);
+                const cleanFindingId = customerFacingText(c.findingId, { managed: isManaged });
                 return (
                   <li key={`${c.findingId}-${c.text}`}>
-                    {sanitizeCustomerText(c.text)}{' '}
+                    {customerFacingText(c.text, { managed: isManaged })}{' '}
                     {cleanFindingId ? <span className="text-muted-foreground">({cleanFindingId})</span> : null}
                   </li>
                 );
@@ -562,7 +565,7 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
         <FieldError id={`${id}-error`}>{error}</FieldError>
         {!resolved && externalError && (
           <Callout tone="danger" role="alert">
-            <span className="font-semibold">Launch failed:</span> {sanitizeCustomerText(externalError)}
+            <span className="font-semibold">Launch failed:</span> {customerFacingText(externalError, { managed: isManaged })}
           </Callout>
         )}
       </CardBody>

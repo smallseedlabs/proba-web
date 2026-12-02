@@ -139,8 +139,9 @@ export class SSETransport implements TransportClient {
     }
     // The Hub answers 202 even when it refuses a command (validation, thread not found, ...), with
     // { status: 'rejected', reason } in the body. Accepted means accepted, not "someone said 202".
-    if (response.status === 202 && (await this.wasRejected(response))) {
-      throw new TransportError('rejected', 'This request was not accepted.', response.status);
+    const rejection = await this.checkRejection(response);
+    if (rejection) {
+      throw new TransportError('rejected', 'This request was not accepted.', response.status, rejection.reason);
     }
   }
 
@@ -180,12 +181,16 @@ export class SSETransport implements TransportClient {
     return body.token;
   }
 
-  private async wasRejected(response: Response): Promise<boolean> {
+  private async checkRejection(response: Response): Promise<{ reason?: string } | null> {
+    if (response.status !== 202) return null;
     try {
-      const body = (await response.json()) as { status?: unknown } | null;
-      return body?.status === 'rejected';
+      const body = (await response.json()) as { status?: unknown; reason?: unknown } | null;
+      if (body?.status === 'rejected') {
+        return { reason: typeof body.reason === 'string' ? body.reason : undefined };
+      }
+      return null;
     } catch {
-      return false;
+      return null;
     }
   }
 

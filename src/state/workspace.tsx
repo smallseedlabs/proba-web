@@ -192,16 +192,32 @@ export function WorkspaceProvider({
       } else if (ask) {
         const values =
           request.values ?? ((ASK_CHOICES as readonly string[]).includes(request.id) ? undefined : { answer: request.id });
-        ok = await send(
-          'answer_ask',
-          {
-            askId: ask.askId,
-            choice,
-            ...(values ? { values } : {}),
-            ...(approvalToken ? { approvalToken } : {}),
-          },
-          event.threadId
-        );
+        try {
+          ok = await send(
+            'answer_ask',
+            {
+              askId: ask.askId,
+              choice,
+              ...(values ? { values } : {}),
+              ...(approvalToken ? { approvalToken } : {}),
+            },
+            event.threadId
+          );
+        } catch (error) {
+          // When Hub auto-answers a follow-up approval (or the client already answered it),
+          // a second attempt hits approval_expired. Treat this as non-error: the approval
+          // was already processed, so refresh state instead of showing a failure.
+          if (
+            error instanceof TransportError &&
+            error.code === 'rejected' &&
+            error.reason &&
+            /approval.*(?:expired|already.*answered|no longer pending)/i.test(error.reason)
+          ) {
+            ok = true;
+          } else {
+            throw error;
+          }
+        }
       } else {
         ok = true;
       }

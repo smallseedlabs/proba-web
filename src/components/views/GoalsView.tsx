@@ -762,8 +762,12 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                       }}
                       onLaunch={async (edited) => {
                         if (!launchEvent) return;
-                        if (launchAsk?.askId) {
-                          autoApprovedRef.current.add(launchAsk.askId);
+                        const askId = launchAsk?.askId;
+                        // Never send the same approval twice: Hub auto-answers the follow-up,
+                        // so a second click on the same askId hits an expired/already-answered approval.
+                        if (askId && autoApprovedRef.current.has(askId)) return;
+                        if (askId) {
+                          autoApprovedRef.current.add(askId);
                         }
                         launchedGoalIdsRef.current.add(selected.goalId);
                         try {
