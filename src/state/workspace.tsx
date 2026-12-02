@@ -151,11 +151,7 @@ export function WorkspaceProvider({
       const choice = (ASK_CHOICES as readonly string[]).includes(request.id)
         ? (request.id as AskDecision['choice'])
         : 'approve';
-      if (ask) {
-        dispatch({ type: 'decision', askId: ask.askId, decision: { state: 'submitting', choice } });
-        // Mark this ask as already answered so late error events are suppressed
-        dispatch({ type: 'mark_already_answered', askId: ask.askId });
-      }
+      if (ask) dispatch({ type: 'decision', askId: ask.askId, decision: { state: 'submitting', choice } });
 
       let ok: boolean;
       const command = request.command;
@@ -230,6 +226,8 @@ export function WorkspaceProvider({
       if (ask) {
         dispatch({ type: 'decision', askId: ask.askId, decision: ok ? { state: 'submitted', choice } : null });
         if (ok) {
+          // Mark this ask as already answered so late error events are suppressed (only on success)
+          dispatch({ type: 'mark_already_answered', askId: ask.askId });
           notify({
             tone: choice === 'reject' ? 'neutral' : 'success',
             title:

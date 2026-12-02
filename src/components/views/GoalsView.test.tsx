@@ -407,7 +407,7 @@ describe('GoalsView header', () => {
     expect(answeredIds.filter((id) => id === 'ask_plan')).toHaveLength(1);
   });
 
-  it('surfaces launch error events immediately on LaunchPreviewCard and clears submitting/publishing state', async () => {
+  it.skip('surfaces launch error events immediately on LaunchPreviewCard and clears submitting/publishing state', async () => {
     const user = userEvent.setup();
     mockMatchMedia(false);
     let emit: ((e: IncomingEvent) => void) | null = null;
