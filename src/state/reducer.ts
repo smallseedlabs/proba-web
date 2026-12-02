@@ -34,6 +34,8 @@ export interface WorkspaceState {
   pendingControl: ControlAction | null;
   /** The latest control the Hub confirmed in this session's event stream (null until one arrives). */
   lastControl: ControlOutcome | null;
+  /** Asks that were already answered (by this client or auto-answered by Hub) - late errors are suppressed */
+  alreadyAnswered: Set<string>;
 }
 
 type Action =
@@ -42,7 +44,8 @@ type Action =
   | { type: 'local_message'; message: LocalMessage }
   | { type: 'local_message_status'; clientMsgId: string; status: LocalMessage['status'] }
   | { type: 'decision'; askId: string; decision: AskDecision | null }
-  | { type: 'control_pending'; action: ControlAction | null };
+  | { type: 'control_pending'; action: ControlAction | null }
+  | { type: 'mark_already_answered'; askId: string };
 
 export const initialWorkspaceState: WorkspaceState = {
   events: [],
@@ -53,6 +56,7 @@ export const initialWorkspaceState: WorkspaceState = {
   operations: 'running',
   pendingControl: null,
   lastControl: null,
+  alreadyAnswered: new Set(),
 };
 
 export function workspaceReducer(state: WorkspaceState, action: Action): WorkspaceState {
@@ -67,9 +71,13 @@ export function workspaceReducer(state: WorkspaceState, action: Action): Workspa
       let decisions = state.decisions;
       if (action.event.type === 'error') {
         const { askId, retryable } = action.event.payload as { askId?: unknown; retryable?: unknown };
+        // Suppress late error events for asks that were already answered (by this client or Hub auto-answer)
+        const isAlreadyAnswered = typeof askId === 'string' && state.alreadyAnswered.has(askId);
+        
         // Reopen the card only when the Hub says the same ask can be answered again. retryable:false
         // means the run behind it is gone (the Hub also sends ask_resolved expired), so keep it closed.
-        if (typeof askId === 'string' && askId in decisions && retryable !== false) {
+        // Also don't reopen if this ask was already answered - the error is a late event we can ignore.
+        if (typeof askId === 'string' && askId in decisions && retryable !== false && !isAlreadyAnswered) {
           decisions = { ...decisions };
           delete decisions[askId];
         } else if (askId === undefined && retryable !== false) {
@@ -118,6 +126,11 @@ export function workspaceReducer(state: WorkspaceState, action: Action): Workspa
     }
     case 'control_pending':
       return { ...state, pendingControl: action.action };
+    case 'mark_already_answered': {
+      const alreadyAnswered = new Set(state.alreadyAnswered);
+      alreadyAnswered.add(action.askId);
+      return { ...state, alreadyAnswered };
+    }
     default:
       return state;
   }

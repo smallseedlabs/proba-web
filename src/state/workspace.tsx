@@ -30,6 +30,7 @@ export interface WorkspaceApi {
   respond(event: IncomingEvent, request: ActionRequest): Promise<void>;
   control(action: ControlAction): Promise<boolean>;
   createGoal(input: CreateGoalInput): Promise<boolean>;
+  markAlreadyAnswered(askId: string): void;
 }
 
 const WorkspaceContext = createContext<WorkspaceApi | null>(null);
@@ -150,7 +151,11 @@ export function WorkspaceProvider({
       const choice = (ASK_CHOICES as readonly string[]).includes(request.id)
         ? (request.id as AskDecision['choice'])
         : 'approve';
-      if (ask) dispatch({ type: 'decision', askId: ask.askId, decision: { state: 'submitting', choice } });
+      if (ask) {
+        dispatch({ type: 'decision', askId: ask.askId, decision: { state: 'submitting', choice } });
+        // Mark this ask as already answered so late error events are suppressed
+        dispatch({ type: 'mark_already_answered', askId: ask.askId });
+      }
 
       let ok: boolean;
       const command = request.command;
@@ -302,9 +307,13 @@ export function WorkspaceProvider({
     [send, notify]
   );
 
+  const markAlreadyAnswered = useCallback((askId: string) => {
+    dispatch({ type: 'mark_already_answered', askId });
+  }, []);
+
   const api = useMemo<WorkspaceApi>(
-    () => ({ state, sendMessage, respond, control, createGoal }),
-    [state, sendMessage, respond, control, createGoal]
+    () => ({ state, sendMessage, respond, control, createGoal, markAlreadyAnswered }),
+    [state, sendMessage, respond, control, createGoal, markAlreadyAnswered]
   );
 
   return <WorkspaceContext.Provider value={api}>{children}</WorkspaceContext.Provider>;
