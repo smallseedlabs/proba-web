@@ -42,6 +42,20 @@ interface LaunchPreviewCardProps {
   oneClick?: boolean;
 }
 
+/** Platform-specific copy the brain wrote for the other platforms in the plan (read-only here). */
+function variantsOf(draft: Record<string, unknown>): Array<{ platform: 'meta' | 'reddit'; headline: string; body: string }> {
+  if (!Array.isArray(draft.variants)) return [];
+  const out: Array<{ platform: 'meta' | 'reddit'; headline: string; body: string }> = [];
+  for (const v of draft.variants) {
+    if (!v || typeof v !== 'object') continue;
+    const r = v as Record<string, unknown>;
+    if ((r.platform === 'meta' || r.platform === 'reddit') && typeof r.headline === 'string' && typeof r.body === 'string') {
+      out.push({ platform: r.platform, headline: r.headline, body: r.body });
+    }
+  }
+  return out;
+}
+
 export function LaunchPreviewCard({
   goalTitle,
   event,
@@ -536,6 +550,15 @@ export function LaunchPreviewCard({
               )}
             </>
           )}
+          {variantsOf(draft).map((v) => (
+            <div key={v.platform} className="mt-4 border-t border-[#E2E8F0] pt-3" data-testid={`variant-${v.platform}`}>
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Ad Preview ({v.platform === 'meta' ? 'Meta' : 'Reddit'}, its own copy)
+              </div>
+              <p className="mt-2 text-body font-semibold text-[#0B0D12]">{v.headline}</p>
+              <p className="mt-1 whitespace-pre-wrap text-caption text-slate-600">{v.body}</p>
+            </div>
+          ))}
         </div>
 
         <div className="flex flex-col justify-between space-y-4">
