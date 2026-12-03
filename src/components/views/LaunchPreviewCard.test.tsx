@@ -314,4 +314,35 @@ describe('LaunchPreviewCard Meta Feed preview', () => {
     await user.click(screen.getByRole('button', { name: 'See more' }));
     expect(screen.getByTestId('feed-primary').textContent).toContain('shape what we build next.');
   });
+
+  it('shows each platform\'s own copy: the Reddit variant under the Meta preview', () => {
+    const withVariant = {
+      ...metaEvent,
+      ui: {
+        ...metaEvent.ui,
+        props: {
+          ...metaEvent.ui.props,
+          creativeDraft: {
+            ...(metaEvent.ui.props as { creativeDraft: object }).creativeDraft,
+            variants: [{ platform: 'reddit', headline: 'Why does every AI pilot stall?', body: 'Ops teams, what happens after the demo?' }],
+          },
+        },
+      },
+    };
+    render(
+      <LaunchPreviewCard
+        goalTitle="Goal"
+        ask={withVariant.payload}
+        event={withVariant as never}
+        isInstantManaged={false}
+        hasConnectedPlatform
+        canSwitchMode={false}
+        onConnectPlatform={vi.fn()}
+        onLaunch={vi.fn()}
+        onSwitchToControlled={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('variant-reddit')).toHaveTextContent('Why does every AI pilot stall?');
+    expect(screen.getByTestId('feed-headline')).toHaveTextContent('Stop re-keying documents by hand');
+  });
 });
