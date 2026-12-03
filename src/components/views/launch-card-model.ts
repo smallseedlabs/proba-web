@@ -174,6 +174,7 @@ export function sanitizeCustomerText(text: string): string {
     .replace(/(?:\bGET\s+)?\/(?:v\d+\.\d+\/)?act_[a-zA-Z0-9_-]+\/minimum_budgets\b/gi, 'Meta minimum budgets API')
     .replace(/\b(?:hub\.task|proba-audit):[a-zA-Z0-9_.-]+\b/g, '')
     .replace(/\bast_[a-zA-Z0-9_-]{6,}\b/g, '')
+    .replace(/\(case:[a-zA-Z0-9_.-]+\)/gi, '(case study)')
     .replace(/\bfindings?\s+(?:`?f\d+`?|f\d+)(?:\s*(?:and|,)\s*`?brand-\d+`?)*/gi, 'page research')
     .replace(/\bresearch[\s/]+(?:f\d+|brand-\d+)(?:\s*,\s*(?:f\d+|brand-\d+))*\b/gi, 'research')
     .replace(/\(\s*(?:f\d+|brand-\d+)(?:\s*,\s*(?:f\d+|brand-\d+))*\s*\)/gi, '')
@@ -235,6 +236,27 @@ export interface PlanEvidence {
   source: 'example' | 'research' | 'metrics';
   ref: string;
   note?: string;
+}
+
+/** Customer-facing source label + optional ref/note for a plan evidence row. Case-study refs never expose a raw uuid. */
+export function formatPlanEvidenceParts(
+  e: { source?: string; ref?: string; note?: string },
+  opts: { managed?: boolean } = {},
+): { sourceLabel: string; refText: string; noteText: string } {
+  const isCaseStudy = e.source === 'example' && typeof e.ref === 'string' && e.ref.startsWith('case:');
+  const sourceLabel = isCaseStudy
+    ? 'Case study'
+    : e.source === 'example'
+      ? 'past outcome'
+      : e.source === 'research'
+        ? 'research'
+        : e.source === 'metrics'
+          ? 'live metrics'
+          : e.source ?? 'evidence';
+  const refText = isCaseStudy ? '' : e.ref ? customerFacingText(e.ref, opts) : '';
+  const cleanNote = e.note ? customerFacingText(e.note, opts) : '';
+  const noteText = isCaseStudy ? cleanNote || 'verified case study' : cleanNote;
+  return { sourceLabel, refText, noteText };
 }
 
 /** What drove the plan (examples, research findings, metrics) and how sure the brain is. Never invented here. */
