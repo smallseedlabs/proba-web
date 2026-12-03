@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Pencil, Rocket, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { AskPayload } from '../../lib/protocol';
-import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, formatMinimumField, formatMinimumSource, planGrounding, planLaunchOf, primaryActionLabel, customerFacingText, targetingLabel } from './launch-card-model';
+import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, formatMinimumField, formatMinimumSource, formatPlanEvidenceParts, planGrounding, planLaunchOf, primaryActionLabel, customerFacingText, targetingLabel } from './launch-card-model';
 import type { IncomingEvent } from '../../lib/transport';
 import { formatCurrency } from '../../lib/utils/format';
 import { cn } from '../../lib/utils/cn';
@@ -620,14 +620,13 @@ export function LaunchPreviewCard({
                 ) : (
                   <ul className="mt-1.5 space-y-1 text-[12px] text-slate-600 break-words">
                     {grounding.evidence.map((e, i) => {
-                      const cleanRef = customerFacingText(e.ref, { managed: isInstantManaged });
-                      const cleanNote = e.note ? customerFacingText(e.note, { managed: isInstantManaged }) : '';
+                      const { sourceLabel, refText, noteText } = formatPlanEvidenceParts(e, { managed: isInstantManaged });
                       return (
                         <li key={`${e.ref}-${i}`}>
                           <span className="font-semibold capitalize text-[#0B0D12]">{e.decision.replace(/_/g, ' ')}:</span>{' '}
-                          {e.source === 'example' ? 'past outcome' : e.source === 'research' ? 'research' : 'live metrics'}
-                          {cleanRef ? ` ${cleanRef}` : ''}
-                          {cleanNote ? ` (${cleanNote})` : ''}
+                          {sourceLabel}
+                          {refText ? ` ${refText}` : ''}
+                          {noteText ? ` (${noteText})` : ''}
                         </li>
                       );
                     })}

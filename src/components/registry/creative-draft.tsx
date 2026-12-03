@@ -8,7 +8,7 @@ import { Card, CardBody, CardFooter, CardHeader } from '../ui/card';
 import { Callout } from '../ui/feedback';
 import { FieldError, FieldHint, Input, Label, NativeSelect, Textarea } from '../ui/field';
 import { formatCurrency } from '../../lib/utils/format';
-import { customerFacingText, formatMinimumField, formatMinimumSource, planLaunchOf } from '../views/launch-card-model';
+import { customerFacingText, formatMinimumField, formatMinimumSource, formatPlanEvidenceParts, planLaunchOf } from '../views/launch-card-model';
 import { RiskBadge } from './cards';
 import type { ComponentRendererProps } from './types';
 import {
@@ -500,14 +500,13 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
             {plan.evidence && plan.evidence.length > 0 ? (
               <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body break-words">
                 {plan.evidence.map((e, idx) => {
-                  const cleanRef = e.ref ? customerFacingText(e.ref, { managed: isManaged }) : '';
-                  const cleanNote = e.note ? customerFacingText(e.note, { managed: isManaged }) : '';
+                  const { sourceLabel, refText, noteText } = formatPlanEvidenceParts(e, { managed: isManaged });
                   return (
                     <li key={`${e.ref ?? 'ev'}-${idx}`}>
                       <span className="font-medium capitalize">{(e.decision ?? 'decision').replace(/_/g, ' ')}:</span>{' '}
-                      {e.source === 'example' ? 'past outcome' : e.source === 'research' ? 'research' : e.source === 'metrics' ? 'live metrics' : e.source ?? 'evidence'}
-                      {cleanRef ? ` ${cleanRef}` : ''}
-                      {cleanNote ? ` (${cleanNote})` : ''}
+                      {sourceLabel}
+                      {refText ? ` ${refText}` : ''}
+                      {noteText ? ` (${noteText})` : ''}
                     </li>
                   );
                 })}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AskPayload } from '../../lib/protocol';
-import { formatMinimumField, formatMinimumSource, planGrounding, SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, goalLandingPageUrlFromAsks, isLaunchAsk, oneClickBinding, planLaunchOf, primaryActionLabel, sanitizeCustomerText, targetingLabel, customerFacingText, hasInternalDetails, MANAGED_RESEARCH_FALLBACK } from './launch-card-model';
+import { formatMinimumField, formatMinimumSource, formatPlanEvidenceParts, planGrounding, SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, goalLandingPageUrlFromAsks, isLaunchAsk, oneClickBinding, planLaunchOf, primaryActionLabel, sanitizeCustomerText, targetingLabel, customerFacingText, hasInternalDetails, MANAGED_RESEARCH_FALLBACK } from './launch-card-model';
 
 const ask = (extra: Record<string, unknown> = {}) => ({ askId: 'a1', askType: 'action_approval', title: 't', ...extra }) as unknown as AskPayload;
 const URL = 'https://example.com/post/1';
@@ -88,10 +88,41 @@ describe('customer-facing text sanitization and goalTotalBudget', () => {
     expect(sanitizeCustomerText('Goal caps are 1.42/day and 10 total GBP; Meta requires at least £7.56/day.')).toBe(
       'Meta requires at least £7.56/day.'
     );
+    expect(sanitizeCustomerText('Chose communities matching hikers (case:5cef68a5-96bd-41e9-9188-03e869bc0acf).')).toBe(
+      'Chose communities matching hikers (case study).'
+    );
+    expect(sanitizeCustomerText('Grounded in prior work (case:5cef68a5).')).toBe('Grounded in prior work (case study).');
     expect(formatMinimumSource('platform_api', 'meta')).toBe('Meta API');
     expect(formatMinimumSource('platform_api', 'reddit')).toBe('Reddit API');
     expect(formatMinimumField('min_daily_budget_high_freq')).toBe('Meta click-delivery minimum');
     expect(formatMinimumField('min_daily_budget_imp')).toBe('Meta impressions minimum');
+  });
+
+  it('case example refs never show a raw uuid', () => {
+    const withNote = formatPlanEvidenceParts({
+      source: 'example',
+      ref: 'case:5cef68a5-96bd-41e9-9188-03e869bc0acf',
+      note: 'Similar boots offer converted well',
+    });
+    expect(withNote).toEqual({
+      sourceLabel: 'Case study',
+      refText: '',
+      noteText: 'Similar boots offer converted well',
+    });
+    expect(`${withNote.sourceLabel}${withNote.refText} (${withNote.noteText})`).not.toMatch(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|case:/i
+    );
+    expect(formatPlanEvidenceParts({ source: 'example', ref: 'case:5cef68a5' })).toEqual({
+      sourceLabel: 'Case study',
+      refText: '',
+      noteText: 'verified case study',
+    });
+  });
+
+  it('non-case example refs keep the past outcome label', () => {
+    expect(
+      formatPlanEvidenceParts({ source: 'example', ref: 'prior-campaign-42', note: 'CTR held' })
+    ).toEqual({ sourceLabel: 'past outcome', refText: 'prior-campaign-42', noteText: 'CTR held' });
   });
 
   it('preserves goalTotalBudget when supplied or derived from goalDailyBudget * runDays', () => {
