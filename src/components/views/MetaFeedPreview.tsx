@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ExternalLink, ImageOff } from 'lucide-react';
-import { displayDomain, splitPrimaryText } from './launch-card-model';
+import { displayDomain, safeHttpUrl, splitPrimaryText } from './launch-card-model';
 
 export interface MetaFeedPreviewProps {
   headline: string;
@@ -22,6 +22,7 @@ export function MetaFeedPreview({ headline, body, destination, ctaLabel, imageUr
   const [expanded, setExpanded] = useState(false);
   const { visible, rest } = splitPrimaryText(body);
   const domain = displayDomain(destination);
+  const href = safeHttpUrl(destination);
   const bar = (
     <div className="flex items-center gap-3 bg-[#F0F2F5] px-3 py-2.5">
       <div className="min-w-0 flex-1">
@@ -59,8 +60,8 @@ export function MetaFeedPreview({ headline, body, destination, ctaLabel, imageUr
           </div>
         )}
       </div>
-      {destination ? (
-        <a href={destination} target="_blank" rel="noreferrer" aria-label={`Open ${destination}`} className="block hover:bg-[#E9EBEF]">
+      {href ? (
+        <a href={href} target="_blank" rel="noreferrer" aria-label={`Open ${href}`} className="block hover:bg-[#E9EBEF]">
           {bar}
         </a>
       ) : (
@@ -69,10 +70,14 @@ export function MetaFeedPreview({ headline, body, destination, ctaLabel, imageUr
       {destination && (
         <div className="flex items-center gap-1 border-t border-[#E2E8F0] px-3 py-1.5 text-[11px] text-slate-500">
           <span className="shrink-0">Goes to</span>
-          <a href={destination} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-1 text-[#2563EB] hover:underline">
+          {href ? (
+          <a href={href} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-1 text-[#2563EB] hover:underline">
             <span data-testid="feed-destination" className="truncate">{destination}</span>
             <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
           </a>
+          ) : (
+            <span data-testid="feed-destination" className="truncate">{destination}</span>
+          )}
         </div>
       )}
     </div>

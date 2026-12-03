@@ -212,3 +212,14 @@ describe('Meta Feed preview model (invariants)', () => {
     expect(splitPrimaryText('Short copy.', 125)).toEqual({ visible: 'Short copy.', rest: '' });
   });
 });
+
+describe('safeHttpUrl', () => {
+  it('only lets http(s) URLs into an href', async () => {
+    const { safeHttpUrl } = await import('./launch-card-model');
+    expect(safeHttpUrl('https://smallseedlabs.co.uk/')).toBe('https://smallseedlabs.co.uk/');
+    expect(safeHttpUrl('javascript:alert(1)')).toBeUndefined();
+    expect(safeHttpUrl('data:text/html,x')).toBeUndefined();
+    expect(safeHttpUrl('/relative')).toBeUndefined();
+    expect(safeHttpUrl(undefined)).toBeUndefined();
+  });
+});

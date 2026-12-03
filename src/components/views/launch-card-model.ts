@@ -310,3 +310,14 @@ export function splitPrimaryText(body: string, limit = FEED_PRIMARY_TEXT_VISIBLE
   const visible = text.slice(0, end).trimEnd();
   return { visible, rest: text.slice(visible.length).trimStart() };
 }
+
+/** A URL safe to put in an href: http(s) only (never javascript:, data: or relative), else undefined. */
+export function safeHttpUrl(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    const u = new URL(url.trim());
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
