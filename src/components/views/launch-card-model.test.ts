@@ -185,7 +185,7 @@ describe('customerFacingText (managed users never see internals)', () => {
     expect(noteOut).not.toMatch(/Something went wrong/);
 
     const parts = formatPlanEvidenceParts(
-      { source: 'research', ref: 'f1', decision: 'Traffic objective, clicks as success metric', note },
+      { source: 'research', ref: 'f1', note },
       { managed: true },
     );
     expect(parts.noteText).not.toMatch(/Something went wrong/);
