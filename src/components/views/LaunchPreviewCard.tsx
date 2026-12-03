@@ -517,7 +517,7 @@ export function LaunchPreviewCard({
             <>
               {imageUrl && !imgFailed && (
                 <div className="mt-2.5 overflow-hidden rounded-lg border border-[#E2E8F0] bg-white">
-                  <img src={imageUrl} alt={headline} onError={() => setImgFailed(true)} className="h-44 w-full object-cover" />
+                  <img src={safeHttpUrl(imageUrl)} alt={headline} onError={() => setImgFailed(true)} className="h-44 w-full object-cover" />
                 </div>
               )}
               <p className="mt-3 text-body font-semibold text-[#0B0D12]">{headline}</p>

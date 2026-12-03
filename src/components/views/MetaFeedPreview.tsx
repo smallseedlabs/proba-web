@@ -23,6 +23,7 @@ export function MetaFeedPreview({ headline, body, destination, ctaLabel, imageUr
   const { visible, rest } = splitPrimaryText(body);
   const domain = displayDomain(destination);
   const href = safeHttpUrl(destination);
+  const imgSrc = safeHttpUrl(imageUrl);
   const bar = (
     <div className="flex items-center gap-3 bg-[#F0F2F5] px-3 py-2.5">
       <div className="min-w-0 flex-1">
@@ -51,8 +52,8 @@ export function MetaFeedPreview({ headline, body, destination, ctaLabel, imageUr
         </p>
       </div>
       <div className="mt-2.5">
-        {imageUrl ? (
-          <img src={imageUrl} alt={headline} onError={onImageError} className="h-44 w-full object-cover" />
+        {imgSrc ? (
+          <img src={imgSrc} alt={headline} onError={onImageError} className="h-44 w-full object-cover" />
         ) : (
           <div className="flex h-28 flex-col items-center justify-center gap-1 bg-[#E8EBF0] px-4 text-center text-[11px] text-slate-500">
             <ImageOff className="h-4 w-4" aria-hidden />
