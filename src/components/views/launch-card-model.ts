@@ -158,9 +158,19 @@ export function ctaLabelOf(draft: Props, uiProps: Props): string {
 export const SAFETY_FOOTER =
   "Hard lifetime budget and end date enforced by Meta/Reddit and Proba's 5-minute spend guard.";
 
+const URL_RE = /\bhttps?:\/\/[^\s)>\]]+/gi;
+
 /** Strip internal engineering tokens and format known platform API fields for customer-facing UI. */
 export function sanitizeCustomerText(text: string): string {
-  return text
+  const held: string[] = [];
+  let s = text.replace(URL_RE, (url) => {
+    held.push(url);
+    return `\0URL${held.length - 1}\0`;
+  });
+  for (const [code, label] of Object.entries(CTA_LABEL)) {
+    s = s.replace(new RegExp(`\\b${code}\\b`, 'g'), label);
+  }
+  s = s
     .replace(/\bmin_daily_budget_high_freq\b/g, 'Meta click-delivery minimum')
     .replace(/\bmin_daily_budget_imp\b/g, 'Meta impressions minimum')
     .replace(/\bnot_exposed_by_platform_api\b/g, 'not exposed by platform API')
@@ -175,17 +185,20 @@ export function sanitizeCustomerText(text: string): string {
     .replace(/\b(?:hub\.task|proba-audit):[a-zA-Z0-9_.-]+\b/g, '')
     .replace(/\bast_[a-zA-Z0-9_-]{6,}\b/g, '')
     .replace(/\(case:[a-zA-Z0-9_.-]+\)/gi, '(case study)')
+    .replace(/\bcase:[a-zA-Z0-9_.-]+/gi, 'a case study')
     .replace(/\bfindings?\s+(?:`?f\d+`?|f\d+)(?:\s*(?:and|,)\s*`?brand-\d+`?)*/gi, 'page research')
     .replace(/\bresearch[\s/]+(?:f\d+|brand-\d+)(?:\s*,\s*(?:f\d+|brand-\d+))*\b/gi, 'research')
     .replace(/\(\s*(?:f\d+|brand-\d+)(?:\s*,\s*(?:f\d+|brand-\d+))*\s*\)/gi, '')
     .replace(/\bGoal caps are [\d.]+\/day and [\d.]+ total [A-Z]{3}[;,.]?\s*/gi, '')
+    // Metric names such as landing_page_views, not env/error codes (those stay so hasInternalDetails can catch real failures).
+    .replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (word) => word.replace(/_/g, ' '))
     .replace(/\(\s*\)/g, '')
     .replace(/[^\S\n]{2,}/g, ' ')
     .replace(/[^\S\n]+([,.;:!?])/g, '$1')
     .trim();
+  return s.replace(/\0URL(\d+)\0/g, (_, i) => held[Number(i)] ?? '');
 }
 
-const URL_RE = /\bhttps?:\/\/[^\s)>\]]+/gi;
 /** Engineering details a one-click (managed) user must never see: env/config names, error codes, tool verbs. */
 const INTERNAL_DETAIL_RES: RegExp[] = [
   /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/, // ENV_VAR / CONFIG_FLAG names
