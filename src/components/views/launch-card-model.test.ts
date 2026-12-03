@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AskPayload } from '../../lib/protocol';
-import { formatMinimumField, formatMinimumSource, formatPlanEvidenceParts, planGrounding, SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, goalLandingPageUrlFromAsks, isLaunchAsk, oneClickBinding, planLaunchOf, primaryActionLabel, sanitizeCustomerText, targetingLabel, customerFacingText, hasInternalDetails, MANAGED_RESEARCH_FALLBACK } from './launch-card-model';
+import { formatMinimumField, formatMinimumSource, formatPlanEvidenceParts, planGrounding, SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, goalLandingPageUrlFromAsks, isLaunchAsk, oneClickBinding, planLaunchOf, primaryActionLabel, sanitizeCustomerText, targetingLabel, customerFacingText, hasInternalDetails, MANAGED_RESEARCH_FALLBACK, MANAGED_GENERIC_FALLBACK } from './launch-card-model';
 
 const ask = (extra: Record<string, unknown> = {}) => ({ askId: 'a1', askType: 'action_approval', title: 't', ...extra }) as unknown as AskPayload;
 const URL = 'https://example.com/post/1';
@@ -165,5 +165,30 @@ describe('customerFacingText (managed users never see internals)', () => {
   });
   it('leaves operator text detailed', () => {
     expect(customerFacingText('RESEARCH_HTTP_FETCH is off')).toBe('RESEARCH_HTTP_FETCH is off');
+  });
+  it('does not turn plan rationale or evidence notes into the generic error (LEARN_MORE, landing_page_views, case ids)', () => {
+    const rationale =
+      "Traffic objective with no pixel: LEARN_MORE to the page is the honest ask. Mirrors case:5cef68a5's principle of specifics over hype.";
+    const rationaleOut = customerFacingText(rationale, { managed: true });
+    expect(rationaleOut).not.toBe(MANAGED_GENERIC_FALLBACK);
+    expect(rationaleOut).not.toBe(MANAGED_RESEARCH_FALLBACK);
+    expect(rationaleOut).toContain('Learn More');
+    expect(rationaleOut).toMatch(/case study/i);
+    expect(rationaleOut).not.toMatch(/case:5cef68a5|LEARN_MORE/);
+
+    const note =
+      'No verified conversion tracking on the destination, so landing_page_views/signups/conversions would read 0; clicks is the only measurable outcome.';
+    const noteOut = customerFacingText(note, { managed: true });
+    expect(noteOut).not.toBe(MANAGED_GENERIC_FALLBACK);
+    expect(noteOut).not.toBe(MANAGED_RESEARCH_FALLBACK);
+    expect(noteOut).toMatch(/landing page views/);
+    expect(noteOut).not.toMatch(/Something went wrong/);
+
+    const parts = formatPlanEvidenceParts(
+      { source: 'research', ref: 'f1', note },
+      { managed: true },
+    );
+    expect(parts.noteText).not.toMatch(/Something went wrong/);
+    expect(parts.noteText).toMatch(/landing page views/);
   });
 });
