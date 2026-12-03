@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Pencil, Rocket, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { AskPayload } from '../../lib/protocol';
+import { MetaFeedPreview } from './MetaFeedPreview';
 import { SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, formatMinimumField, formatMinimumSource, formatPlanEvidenceParts, planGrounding, planLaunchOf, primaryActionLabel, customerFacingText, targetingLabel } from './launch-card-model';
 import type { IncomingEvent } from '../../lib/transport';
 import { formatCurrency } from '../../lib/utils/format';
@@ -502,20 +503,34 @@ export function LaunchPreviewCard({
           <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             Ad Preview ({platformLabel})
           </div>
-          {imageUrl && !imgFailed && (
-            <div className="mt-2.5 overflow-hidden rounded-lg border border-[#E2E8F0] bg-white">
-              <img src={imageUrl} alt={headline} onError={() => setImgFailed(true)} className="h-44 w-full object-cover" />
-            </div>
-          )}
-          <p className="mt-3 text-body font-semibold text-[#0B0D12]">{headline}</p>
-          <p className="mt-1 whitespace-pre-wrap text-caption text-slate-600 line-clamp-4">{body}</p>
-          {destination && (
-            <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2 text-[11px] text-slate-500">
-              <span className="min-w-0 truncate">{destination}</span>
-              <span className="shrink-0 rounded bg-[#2563EB] px-2 py-0.5 font-semibold text-white">
-                {ctaLabelOf(draft, uiProps)}
-              </span>
-            </div>
+          {platform === 'meta' ? (
+            <MetaFeedPreview
+              headline={headline}
+              body={body}
+              destination={destination}
+              ctaLabel={ctaLabelOf(draft, uiProps)}
+              imageUrl={imageUrl && !imgFailed ? imageUrl : undefined}
+              onImageError={() => setImgFailed(true)}
+              visualBrief={typeof draft.visualBrief === 'string' ? draft.visualBrief : undefined}
+            />
+          ) : (
+            <>
+              {imageUrl && !imgFailed && (
+                <div className="mt-2.5 overflow-hidden rounded-lg border border-[#E2E8F0] bg-white">
+                  <img src={imageUrl} alt={headline} onError={() => setImgFailed(true)} className="h-44 w-full object-cover" />
+                </div>
+              )}
+              <p className="mt-3 text-body font-semibold text-[#0B0D12]">{headline}</p>
+              <p className="mt-1 whitespace-pre-wrap text-caption text-slate-600">{body}</p>
+              {destination && (
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2 text-[11px] text-slate-500">
+                  <a href={destination} target="_blank" rel="noreferrer" className="min-w-0 truncate text-[#2563EB] hover:underline">{destination}</a>
+                  <span className="shrink-0 rounded bg-[#2563EB] px-2 py-0.5 font-semibold text-white">
+                    {ctaLabelOf(draft, uiProps)}
+                  </span>
+                </div>
+              )}
+            </>
           )}
         </div>
 

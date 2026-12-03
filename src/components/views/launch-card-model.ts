@@ -282,3 +282,31 @@ export function planGrounding(plan: Props): { confidence: 'low' | 'medium' | 'hi
     .map((e) => ({ decision: String(e.decision), source: e.source as PlanEvidence['source'], ref: String(e.ref), ...(typeof e.note === 'string' ? { note: e.note } : {}) }));
   return { confidence, evidence };
 }
+
+/** Characters of primary text Meta shows before "… See more" in Feed. */
+export const FEED_PRIMARY_TEXT_VISIBLE = 125;
+
+/** The domain Meta prints in the link bar under the image: host only, no www, uppercase. Empty when the URL is not a URL. */
+export function displayDomain(url: string | undefined): string {
+  if (!url) return '';
+  try {
+    return new URL(url.trim()).hostname.replace(/^www\./i, '').toUpperCase();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Splits primary text the way Feed collapses it: the visible part ends on a word boundary within `limit` characters and the
+ * rest sits behind "See more". Nothing is dropped, so the full text is always one click away, and the visible part never ends
+ * mid-word.
+ */
+export function splitPrimaryText(body: string, limit = FEED_PRIMARY_TEXT_VISIBLE): { visible: string; rest: string } {
+  const text = body.trim();
+  if (text.length <= limit) return { visible: text, rest: '' };
+  const window = text.slice(0, limit + 1);
+  const cut = window.search(/\s\S*$/);
+  const end = cut > 0 ? cut : limit;
+  const visible = text.slice(0, end).trimEnd();
+  return { visible, rest: text.slice(visible.length).trimStart() };
+}

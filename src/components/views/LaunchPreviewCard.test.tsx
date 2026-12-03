@@ -263,3 +263,55 @@ describe('LaunchPreviewCard never emits duplicate approvals', () => {
     expect(onLaunch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('LaunchPreviewCard Meta Feed preview', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const metaEvent: any = {
+    kind: 'event',
+    seq: 1,
+    threadId: 'thread-1',
+    type: 'ask',
+    at: '2026-12-02T10:00:00.000Z',
+    payload: { askId: 'ask-1', askType: 'plan_approval', title: 'Plan', description: 'Review', questions: [], blocking: true, risk: 'low' },
+    ui: {
+      component: 'launch_card',
+      version: '1',
+      props: {
+        toolName: 'plan.approve',
+        creativeDraft: {
+          headline: 'Stop re-keying documents by hand',
+          body: 'Still re-keying documents and chasing approvals by hand? Tell us where the busywork piles up, and try early prototypes as they become usable. Join the community today and shape what we build next.',
+          ctaType: 'LEARN_MORE',
+          landingPageUrl: 'https://smallseedlabs.co.uk/',
+        },
+        plan: { platform: 'meta', durationDays: 2 },
+      },
+    },
+  };
+
+  it('shows the display domain in the link bar with the headline under it, and a clickable destination', async () => {
+    const user = userEvent.setup();
+    render(
+      <LaunchPreviewCard
+        goalTitle="Goal"
+        ask={metaEvent.payload}
+        event={metaEvent}
+        isInstantManaged={false}
+        hasConnectedPlatform
+        canSwitchMode={false}
+        onConnectPlatform={vi.fn()}
+        onLaunch={vi.fn()}
+        onSwitchToControlled={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('feed-domain')).toHaveTextContent('SMALLSEEDLABS.CO.UK');
+    expect(screen.getByTestId('feed-headline')).toHaveTextContent('Stop re-keying documents by hand');
+    expect(screen.getByTestId('feed-cta')).toHaveTextContent('Learn More');
+    const links = screen.getAllByRole('link').filter((a) => a.getAttribute('href') === 'https://smallseedlabs.co.uk/');
+    expect(links.length).toBeGreaterThan(0);
+    // The primary text collapses like Feed and the full copy is one click away.
+    expect(screen.getByTestId('feed-primary').textContent).not.toContain('shape what we build next');
+    await user.click(screen.getByRole('button', { name: 'See more' }));
+    expect(screen.getByTestId('feed-primary').textContent).toContain('shape what we build next.');
+  });
+});
