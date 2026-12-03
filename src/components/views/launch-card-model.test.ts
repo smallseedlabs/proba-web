@@ -192,3 +192,34 @@ describe('customerFacingText (managed users never see internals)', () => {
     expect(parts.noteText).toMatch(/landing page views/);
   });
 });
+
+describe('Meta Feed preview model (invariants)', () => {
+  it('prints the display domain upper-cased, host only, and nothing for a non-URL', async () => {
+    const { displayDomain } = await import('./launch-card-model');
+    expect(displayDomain('https://www.smallseedlabs.co.uk/path?x=1')).toBe('SMALLSEEDLABS.CO.UK');
+    expect(displayDomain('nonsense')).toBe('');
+    expect(displayDomain(undefined)).toBe('');
+  });
+
+  it('collapses primary text on a word boundary and never loses text', async () => {
+    const { splitPrimaryText } = await import('./launch-card-model');
+    const text = 'Still re-keying documents and chasing approvals by hand? Tell us where the busywork piles up, and try early prototypes as they become usable. Join the community today.';
+    const { visible, rest } = splitPrimaryText(text, 125);
+    expect(visible.length).toBeLessThanOrEqual(125);
+    expect(`${visible} ${rest}`).toBe(text);
+    expect(text.startsWith(visible)).toBe(true);
+    expect(/\s/.test(text[visible.length] ?? ' ')).toBe(true);
+    expect(splitPrimaryText('Short copy.', 125)).toEqual({ visible: 'Short copy.', rest: '' });
+  });
+});
+
+describe('safeHttpUrl', () => {
+  it('only lets http(s) URLs into an href', async () => {
+    const { safeHttpUrl } = await import('./launch-card-model');
+    expect(safeHttpUrl('https://smallseedlabs.co.uk/')).toBe('https://smallseedlabs.co.uk/');
+    expect(safeHttpUrl('javascript:alert(1)')).toBeUndefined();
+    expect(safeHttpUrl('data:text/html,x')).toBeUndefined();
+    expect(safeHttpUrl('/relative')).toBeUndefined();
+    expect(safeHttpUrl(undefined)).toBeUndefined();
+  });
+});
