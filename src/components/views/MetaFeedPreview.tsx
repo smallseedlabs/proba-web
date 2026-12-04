@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ExternalLink, ImageOff } from 'lucide-react';
-import { displayDomain, safeHttpUrl, splitPrimaryText } from './launch-card-model';
+import { displayDomain, feedAspectRatio, safeHttpUrl, splitPrimaryText } from './launch-card-model';
 
 export interface MetaFeedPreviewProps {
   headline: string;
@@ -20,6 +20,7 @@ export interface MetaFeedPreviewProps {
  */
 export function MetaFeedPreview({ headline, body, destination, ctaLabel, imageUrl, onImageError, visualBrief }: MetaFeedPreviewProps) {
   const [expanded, setExpanded] = useState(false);
+  const [natural, setNatural] = useState<{ w: number; h: number } | undefined>(undefined);
   const { visible, rest } = splitPrimaryText(body);
   const domain = displayDomain(destination);
   const href = safeHttpUrl(destination);
@@ -53,7 +54,16 @@ export function MetaFeedPreview({ headline, body, destination, ctaLabel, imageUr
       </div>
       <div className="mt-2.5">
         {imgSrc ? (
-          <img src={imgSrc} alt={headline} onError={onImageError} className="h-44 w-full object-cover" />
+          // Shown at the ratio Meta Feed uses (the image's own, clamped to 1.91:1..4:5), so a 4:5 creative is not cropped to a strip.
+          <div data-testid="feed-media" className="w-full overflow-hidden bg-[#E8EBF0]" style={{ aspectRatio: String(feedAspectRatio(natural?.w, natural?.h)) }}>
+            <img
+              src={imgSrc}
+              alt={headline}
+              onError={onImageError}
+              onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+              className="h-full w-full object-cover"
+            />
+          </div>
         ) : (
           <div className="flex h-28 flex-col items-center justify-center gap-1 bg-[#E8EBF0] px-4 text-center text-[11px] text-slate-500">
             <ImageOff className="h-4 w-4" aria-hidden />

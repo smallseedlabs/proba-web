@@ -321,3 +321,13 @@ export function safeHttpUrl(url: string | undefined): string | undefined {
     return undefined;
   }
 }
+
+/** Meta Feed shows images at their own ratio between 1.91:1 (wide) and 4:5 (tall); anything beyond is cropped to that range. */
+export const META_FEED_MIN_RATIO = 4 / 5;
+export const META_FEED_MAX_RATIO = 1.91;
+
+/** CSS aspect-ratio (width / height) the feed would show for an image of this size; 4:5 until the size is known. */
+export function feedAspectRatio(width?: number, height?: number): number {
+  if (!width || !height || width <= 0 || height <= 0) return META_FEED_MIN_RATIO;
+  return Math.min(META_FEED_MAX_RATIO, Math.max(META_FEED_MIN_RATIO, width / height));
+}
