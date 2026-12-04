@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AskPayload } from '../../lib/protocol';
-import { formatMinimumField, formatMinimumSource, formatPlanEvidenceParts, planGrounding, SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, goalLandingPageUrlFromAsks, isLaunchAsk, oneClickBinding, planLaunchOf, primaryActionLabel, sanitizeCustomerText, targetingLabel, customerFacingText, hasInternalDetails, MANAGED_RESEARCH_FALLBACK, MANAGED_GENERIC_FALLBACK } from './launch-card-model';
+import { feedAspectRatio, formatMinimumField, formatMinimumSource, formatPlanEvidenceParts, planGrounding, SAFETY_FOOTER, cardDailyBudget, cardDestination, ctaLabelOf, goalLandingPageUrlFromAsks, isLaunchAsk, oneClickBinding, planLaunchOf, primaryActionLabel, sanitizeCustomerText, targetingLabel, customerFacingText, hasInternalDetails, MANAGED_RESEARCH_FALLBACK, MANAGED_GENERIC_FALLBACK } from './launch-card-model';
 
 const ask = (extra: Record<string, unknown> = {}) => ({ askId: 'a1', askType: 'action_approval', title: 't', ...extra }) as unknown as AskPayload;
 const URL = 'https://example.com/post/1';
@@ -221,5 +221,16 @@ describe('safeHttpUrl', () => {
     expect(safeHttpUrl('data:text/html,x')).toBeUndefined();
     expect(safeHttpUrl('/relative')).toBeUndefined();
     expect(safeHttpUrl(undefined)).toBeUndefined();
+  });
+});
+
+describe('feedAspectRatio', () => {
+  it('keeps 4:5 and 1.91:1 images at their own ratio and clamps beyond Meta Feed limits', () => {
+    expect(feedAspectRatio(1024, 1280)).toBeCloseTo(0.8);
+    expect(feedAspectRatio(1200, 630)).toBeCloseTo(1.905, 2);
+    expect(feedAspectRatio(1080, 1080)).toBe(1);
+    expect(feedAspectRatio(1080, 1920)).toBeCloseTo(0.8);
+    expect(feedAspectRatio(3000, 1000)).toBeCloseTo(1.91);
+    expect(feedAspectRatio()).toBeCloseTo(0.8);
   });
 });
