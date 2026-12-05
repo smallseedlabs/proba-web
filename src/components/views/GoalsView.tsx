@@ -1266,6 +1266,25 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                   )}
                   {mode === 'controlled' && (
                     <>
+                      {hasLiveCampaigns && goalStatus && (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              downloadGoalReport({
+                                goalTitle: selected.title,
+                                goalId: selected.goalId,
+                                status: goalStatus,
+                                creative: goalCreative,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-caption font-semibold text-[#09090B] hover:bg-slate-50"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            Download Report
+                          </button>
+                        </div>
+                      )}
                       <GoalStatusPanel key={selected.goalId} goalId={selected.goalId} refreshKey={state.events.length} />
                       {hasLiveCampaigns && (
                         <AnalyticsCharts campaignIds={campaignIds} platforms={platforms} />
