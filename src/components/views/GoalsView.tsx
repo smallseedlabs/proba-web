@@ -289,7 +289,7 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
   const hasLiveCampaigns = (goalStatus?.now.campaigns.length ?? 0) > 0;
 
   useEffect(() => {
-    if (mode !== 'auto' || !hasLiveCampaigns || !actionsClient || !selected?.goalId) return;
+    if (!hasLiveCampaigns || !actionsClient || !selected?.goalId) return;
     if (goalStatus?.goal.status === 'cancelled') return;
     const interval = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
@@ -299,7 +299,7 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
         .catch(() => {});
     }, 30_000);
     return () => window.clearInterval(interval);
-  }, [mode, hasLiveCampaigns, actionsClient, selected?.goalId, goalStatus?.goal.status]);
+  }, [hasLiveCampaigns, actionsClient, selected?.goalId, goalStatus?.goal.status]);
   const openAskCount = selected?.threadId ? (pendingByThread.get(selected.threadId) ?? 0) : 0;
   const threadAsks = useMemo(
     () => (selected?.threadId ? openAsks.filter((a) => a.threadId === selected.threadId) : []),
@@ -910,7 +910,10 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                                   setAutoActionBusy(true);
                                   setAutoActionError(null);
                                   try {
-                                    await actionsClient.resumeGoal!(selected.goalId);
+                                    const res = await actionsClient.resumeGoal!(selected.goalId);
+                                    if (res.failed > 0) {
+                                      setAutoActionError(`Activated ${res.resumed} campaign(s), ${res.failed} failed to activate.`);
+                                    }
                                     const refreshed = await actionsClient.getGoalStatus(selected.goalId);
                                     setGoalStatus(refreshed);
                                   } catch (err) {
@@ -956,7 +959,10 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                                   setAutoActionBusy(true);
                                   setAutoActionError(null);
                                   try {
-                                    await actionsClient.pauseGoal!(selected.goalId);
+                                    const res = await actionsClient.pauseGoal!(selected.goalId);
+                                    if (res.failed > 0) {
+                                      setAutoActionError(`Paused ${res.paused} campaign(s), ${res.failed} failed to pause.`);
+                                    }
                                     const refreshed = await actionsClient.getGoalStatus(selected.goalId);
                                     setGoalStatus(refreshed);
                                   } catch (err) {
@@ -1100,6 +1106,11 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                           </div>
                         </div>
                       </div>
+
+                      {/* Time-Series Analytics Charts in Auto / One-Click Mode */}
+                      {(campaignIds?.length ?? 0) > 0 && (
+                        <AnalyticsCharts campaignIds={campaignIds!} platforms={platforms} defaultCurrency={capCurrency} />
+                      )}
 
                       {/* Full-Width 3-Column Bento Grid */}
                       <div className="grid gap-5 lg:grid-cols-12">
@@ -1287,10 +1298,10 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                       )}
                       <GoalStatusPanel key={selected.goalId} goalId={selected.goalId} refreshKey={state.events.length} />
                       {hasLiveCampaigns && (
-                        <AnalyticsCharts campaignIds={campaignIds} platforms={platforms} />
+                        <AnalyticsCharts campaignIds={campaignIds} platforms={platforms} defaultCurrency={goalStatus?.spend.currency ?? 'GBP'} />
                       )}
                       <GeoVisibilityPanel
-                        workspaceId="seedbed"
+                        workspaceId={session?.workspaces?.[0]?.id ?? 'seedbed'}
                         goalId={selected.goalId}
                         brandName={selected.title}
                         landingPageUrl=""

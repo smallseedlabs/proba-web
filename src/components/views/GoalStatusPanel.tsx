@@ -91,7 +91,8 @@ export function GoalStatusPanel({ goalId, refreshKey }: { goalId: string; refres
     setPausingTarget('goal');
     setPauseError(null);
     try {
-      await client.pauseGoal(goalId);
+      const res = await client.pauseGoal(goalId);
+      if (res.failed > 0) setPauseError(`Paused ${res.paused} campaign(s), ${res.failed} failed to pause.`);
       setLocalRefresh((n) => n + 1);
     } catch (err) {
       setPauseError(err instanceof Error ? err.message : 'Failed to pause goal campaigns.');
@@ -105,7 +106,8 @@ export function GoalStatusPanel({ goalId, refreshKey }: { goalId: string; refres
     setPausingTarget('resume_goal');
     setPauseError(null);
     try {
-      await client.resumeGoal(goalId);
+      const res = await client.resumeGoal(goalId);
+      if (res.failed > 0) setPauseError(`Activated ${res.resumed} campaign(s), ${res.failed} failed to activate.`);
       setLocalRefresh((n) => n + 1);
     } catch (err) {
       setPauseError(err instanceof Error ? err.message : 'Failed to activate goal campaigns.');
@@ -119,7 +121,8 @@ export function GoalStatusPanel({ goalId, refreshKey }: { goalId: string; refres
     setPausingTarget(probaCampaignId);
     setPauseError(null);
     try {
-      await client.pauseCampaign(probaCampaignId);
+      const res = await client.pauseCampaign(probaCampaignId);
+      if (res.failed > 0) setPauseError('Platform campaign failed to pause.');
       setLocalRefresh((n) => n + 1);
     } catch (err) {
       setPauseError(err instanceof Error ? err.message : 'Failed to pause platform campaign.');
@@ -133,7 +136,8 @@ export function GoalStatusPanel({ goalId, refreshKey }: { goalId: string; refres
     setPausingTarget(`resume_${probaCampaignId}`);
     setPauseError(null);
     try {
-      await client.resumeCampaign(probaCampaignId);
+      const res = await client.resumeCampaign(probaCampaignId);
+      if (res.failed > 0) setPauseError('Platform campaign failed to activate.');
       setLocalRefresh((n) => n + 1);
     } catch (err) {
       setPauseError(err instanceof Error ? err.message : 'Failed to activate platform campaign.');
