@@ -24,6 +24,9 @@ export function isLaunchAsk(ask: AskPayload | undefined, uiProps: Props): boolea
 }
 
 export function primaryActionLabel(ask: AskPayload | undefined, uiProps: Props, budgetText: string, submitting: boolean, oneClick = false): string {
+  if (uiProps.rebalancePermission === true) {
+    return submitting ? 'Rebalancing…' : 'Run Background Rebalance';
+  }
   const launch = isLaunchAsk(ask, uiProps);
   const oneClickLaunch = oneClick && !launch && planLaunchOf(uiProps) !== null;
   if (submitting) return launch || oneClickLaunch ? 'Launching…' : 'Approving…';
