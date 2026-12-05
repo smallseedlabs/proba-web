@@ -1237,6 +1237,34 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
                                     );
                                   })}
                                 </ul>
+                                {(() => {
+                                  const planObj = (goalStatus.plan ?? {}) as Record<string, unknown>;
+                                  const t = (planObj.targeting && typeof planObj.targeting === 'object' && !Array.isArray(planObj.targeting)
+                                    ? planObj.targeting
+                                    : null) as Record<string, unknown> | null;
+                                  const reasonsObj = (planObj.reasons && typeof planObj.reasons === 'object' && !Array.isArray(planObj.reasons)
+                                    ? planObj.reasons
+                                    : null) as Record<string, unknown> | null;
+                                  const parts: string[] = [];
+                                  if (t) {
+                                    if (Array.isArray(t.geolocations) && t.geolocations.length > 0) parts.push(`Geo: ${t.geolocations.join(', ')}`);
+                                    if (Array.isArray(t.languages) && t.languages.length > 0) parts.push(`Lang: ${t.languages.join(', ')}`);
+                                    if (t.ageMin != null || t.ageMax != null) parts.push(`Age: ${t.ageMin ?? 18}–${t.ageMax ?? 65}`);
+                                    if (typeof t.gender === 'string') parts.push(`Gender: ${t.gender}`);
+                                    if (Array.isArray(t.interests) && t.interests.length > 0) parts.push(`Interests: ${t.interests.slice(0, 5).join(', ')}`);
+                                    if (Array.isArray(t.communities) && t.communities.length > 0) parts.push(`Subreddits: ${t.communities.slice(0, 5).join(', ')}`);
+                                    if (Array.isArray(t.keywords) && t.keywords.length > 0) parts.push(`Keywords: ${t.keywords.slice(0, 5).join(', ')}`);
+                                    if (Array.isArray(t.excludedKeywords) && t.excludedKeywords.length > 0) parts.push(`Excluded: ${t.excludedKeywords.slice(0, 4).join(', ')}`);
+                                  }
+                                  const reasonText = typeof reasonsObj?.targeting === 'string' ? sanitizeCustomerText(reasonsObj.targeting) : '';
+                                  if (parts.length === 0 && !reasonText) return null;
+                                  return (
+                                    <div className="rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] p-3 text-[11px] text-slate-600">
+                                      <span className="font-semibold text-[#09090B]">Targeting:</span>{' '}
+                                      {parts.length > 0 ? parts.join(' · ') : reasonText}
+                                    </div>
+                                  );
+                                })()}
                               </>
                             );
                           })()}

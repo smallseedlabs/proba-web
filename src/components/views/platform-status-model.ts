@@ -61,11 +61,17 @@ function plannedPlatformsFromPlan(plan: Record<string, unknown> | null | undefin
     if (!out.includes(norm)) out.push(norm);
   };
   if (Array.isArray(plan.cells)) {
-    for (const c of plan.cells) add((c as { platform?: unknown } | null)?.platform);
+    for (const c of plan.cells) {
+      if ((c as { stage?: unknown } | null)?.stage === 2) continue;
+      add((c as { platform?: unknown } | null)?.platform);
+    }
   }
   const launch = plan.launch as { cells?: unknown } | undefined;
   if (Array.isArray(launch?.cells)) {
-    for (const c of launch.cells) add((c as { platform?: unknown } | null)?.platform);
+    for (const c of launch.cells) {
+      if ((c as { stage?: unknown } | null)?.stage === 2) continue;
+      add((c as { platform?: unknown } | null)?.platform);
+    }
   }
   if (Array.isArray(plan.platforms)) {
     for (const p of plan.platforms) add(p);
@@ -123,9 +129,9 @@ export function summarizePlatformLaunch(goalStatus: HubGoalStatus | null | undef
       statusLabel = delivery.label || 'In review';
       tone = 'warning';
     } else if (c.providerCampaignId) {
-      status = 'active';
-      statusLabel = delivery?.label ?? 'Active';
-      tone = 'success';
+      status = 'unknown';
+      statusLabel = delivery?.label || 'Status unknown';
+      tone = 'neutral';
     }
 
     const reason =

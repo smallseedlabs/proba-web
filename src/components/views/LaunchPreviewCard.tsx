@@ -508,7 +508,22 @@ export function LaunchPreviewCard({
 
       {launchError && (
         <Callout tone="danger" role="alert" className="mt-4">
-          <span className="font-semibold">Launch failed:</span> {customerFacingText(launchError, { managed: isInstantManaged })}
+          <span className="font-semibold">Launch failed:</span> {customerFacingText(launchError, { managed: isInstantManaged })}{' '}
+          <span className="text-slate-700">Proba is fixing this in the background by rebalancing your plan.</span>
+        </Callout>
+      )}
+      {typeof uiProps.rebalanceSummary === 'string' && uiProps.rebalanceSummary.trim() && (
+        <Callout tone="info" className="mt-4">
+          <span className="font-semibold">What changed:</span>{' '}
+          {customerFacingText(uiProps.rebalanceSummary, { managed: isInstantManaged })}
+        </Callout>
+      )}
+      {uiProps.rebalancePermission === true && (
+        <Callout tone="warning" className="mt-4">
+          <span className="font-semibold">Permission required:</span>{' '}
+          {typeof uiProps.description === 'string'
+            ? customerFacingText(uiProps.description, { managed: isInstantManaged })
+            : 'Multiple launch adjustments failed. Approve to let Proba run a background rebalance.'}
         </Callout>
       )}
 
