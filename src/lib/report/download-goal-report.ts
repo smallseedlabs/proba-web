@@ -119,6 +119,8 @@ export function buildGoalReportHtml(input: GoalReportInput): string {
         <h2>Active Ad Creative</h2>
         <p><strong>Headline:</strong> ${escapeHtml(creative.creative.headline ?? 'Untitled')}</p>
         <p>${escapeHtml(creative.creative.body ?? '')}</p>
+        ${creative.creative.type === 'IMAGE' && creative.creative.callToAction ? `<p class="muted"><strong>CTA:</strong> ${escapeHtml(creative.creative.callToAction)}</p>` : ''}
+        ${creative.creative.type === 'IMAGE' && creative.creative.mediaUrl ? `<p class="muted"><strong>Media:</strong> <a href="${escapeHtml(creative.creative.mediaUrl)}" target="_blank" rel="noreferrer">View Creative Asset</a></p>` : ''}
       </section>`
     : '';
 
@@ -166,11 +168,11 @@ export function buildGoalReportHtml(input: GoalReportInput): string {
 
   <div class="kpis">
     <div class="kpi"><div class="lbl">Spend</div><div class="val">${m.spend !== null ? formatCurrency(m.spend, currency) : '—'}</div></div>
-    <div class="kpi"><div class="lbl">Daily Cap</div><div class="val">${status.spend.dailyCap !== null ? formatCurrency(status.spend.dailyCap, currency) : 'Auto'}</div></div>
+    <div class="kpi"><div class="lbl">Total Cap</div><div class="val">${status.spend.totalCap !== null ? formatCurrency(status.spend.totalCap, currency) : (status.spend.dailyCap !== null ? `${formatCurrency(status.spend.dailyCap, currency)}/d` : 'Auto')}</div></div>
     <div class="kpi"><div class="lbl">Impressions</div><div class="val">${m.impressions !== null ? formatNumber(m.impressions) : '—'}</div></div>
     <div class="kpi"><div class="lbl">Clicks</div><div class="val">${m.clicks !== null ? formatNumber(m.clicks) : '—'}</div></div>
-    <div class="kpi"><div class="lbl">CTR</div><div class="val">${m.ctr !== null ? `${m.ctr.toFixed(2)}%` : '—'}</div></div>
-    <div class="kpi"><div class="lbl">CPC</div><div class="val">${m.cpc !== null ? formatCurrency(m.cpc, currency) : '—'}</div></div>
+    <div class="kpi"><div class="lbl">Conversions</div><div class="val">${m.conversions !== null ? formatNumber(m.conversions) : '—'}</div></div>
+    <div class="kpi"><div class="lbl">CTR / CPC</div><div class="val">${m.ctr !== null ? `${m.ctr.toFixed(2)}%` : '—'} / ${m.cpc !== null ? formatCurrency(m.cpc, currency) : '—'}</div></div>
   </div>
 
   <section class="card">
@@ -204,5 +206,5 @@ export function downloadGoalReport(input: GoalReportInput): void {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
