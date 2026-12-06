@@ -734,7 +734,9 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
             <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
               <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-6 md:px-6">
                 <div className={cn('mx-auto w-full min-w-0 space-y-5', mode === 'auto' ? 'max-w-[1600px]' : 'max-w-4xl')}>
-                  {latestError && (mode === 'controlled' || hasLiveCampaigns) && (
+                  {latestError &&
+                    (mode === 'controlled' ||
+                      (hasLiveCampaigns && !/no longer pending|already answered|approval.*expired/i.test(latestError.message))) && (
                     <Callout tone="danger" role="alert">
                       <span className="font-semibold">Launch failed:</span> {customerFacingText(latestError.message, { managed: userRole === 'instant_managed' })}
                     </Callout>
