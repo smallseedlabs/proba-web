@@ -75,7 +75,8 @@ export class HttpAnalyticsClient implements AnalyticsClient {
   constructor(private readonly options: HttpAnalyticsClientOptions) {}
 
   async getSummary(range: AnalyticsRange, signal?: AbortSignal): Promise<AnalyticsSummary> {
-    const url = new URL('/v1/analytics/summary', this.options.baseUrl);
+    const base = `${this.options.baseUrl.replace(/\/+$/, '')}/`;
+    const url = new URL('v1/analytics/summary', base);
     url.searchParams.set('from', range.from);
     url.searchParams.set('to', range.to);
     url.searchParams.set('granularity', range.granularity);
