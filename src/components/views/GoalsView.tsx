@@ -362,41 +362,45 @@ export function GoalsView({ selectedId, session }: { selectedId?: string; sessio
 
   // In 1-Click Auto Mode, only auto-advance non-spend prerequisites (URL attach & research review).
   // plan_approval, ads.create_campaign, and action_approval always require an explicit user click (H0-01).
+  // Defer briefly so SSE reconnect replay (ask followed by ask_resolved) settles before auto-answering.
   useEffect(() => {
     if (mode !== 'auto' || !selected) return;
-    for (const ev of threadAsks) {
-      const ask = askPayload(ev);
-      if (!ask || autoApprovedRef.current.has(ask.askId)) continue;
-      const uiProps = (ev.ui?.props ?? {}) as Record<string, unknown>;
-      const toolName = typeof uiProps.toolName === 'string' ? uiProps.toolName : '';
-      
-      // For managed users, suppress Hub-auto-answered create/launch asks that arrive while a one-click plan approval is pending
-      if (userRole === 'instant_managed' && pendingOneClickPlanRef.current?.goalId === selected.goalId) {
-        // If a create/launch ask appears while plan approval is in-progress, it's Hub-auto-answered
-        if (ask.askType === 'action_approval' && toolName === 'ads.create_campaign') {
-          autoApprovedRef.current.add(ask.askId);
-          markAlreadyAnswered(ask.askId); // Mark so late error events are suppressed
-          continue; // Don't show this ask to managed users
+    const timer = window.setTimeout(() => {
+      for (const ev of threadAsks) {
+        const ask = askPayload(ev);
+        if (!ask || autoApprovedRef.current.has(ask.askId)) continue;
+        const uiProps = (ev.ui?.props ?? {}) as Record<string, unknown>;
+        const toolName = typeof uiProps.toolName === 'string' ? uiProps.toolName : '';
+
+        // For managed users, suppress Hub-auto-answered create/launch asks that arrive while a one-click plan approval is pending
+        if (userRole === 'instant_managed' && pendingOneClickPlanRef.current?.goalId === selected.goalId) {
+          // If a create/launch ask appears while plan approval is in-progress, it's Hub-auto-answered
+          if (ask.askType === 'action_approval' && toolName === 'ads.create_campaign') {
+            autoApprovedRef.current.add(ask.askId);
+            markAlreadyAnswered(ask.askId); // Mark so late error events are suppressed
+            continue; // Don't show this ask to managed users
+          }
         }
-      }
-      
-      if (!hasLiveCampaigns && ask.askType === 'research_review') {
-        const built = buildResearchAnswerPayload(ask, 'approve');
-        if (built.ok) {
-          autoApprovedRef.current.add(ask.askId);
-          void respond(ev, { id: 'approve', command: researchAnswerCommand(built.payload) });
+
+        if (!hasLiveCampaigns && ask.askType === 'research_review') {
+          const built = buildResearchAnswerPayload(ask, 'approve');
+          if (built.ok) {
+            autoApprovedRef.current.add(ask.askId);
+            void respond(ev, { id: 'approve', command: researchAnswerCommand(built.payload) });
+          }
+          continue;
         }
-        continue;
+        const isAttachPage = toolName === 'page.attach_user_page' || /attach_user_page/i.test(ask.title);
+        if (!hasLiveCampaigns && isAttachPage) {
+          autoApprovedRef.current.add(ask.askId);
+          void respond(ev, { id: 'approve' });
+          continue;
+        }
+        // G1 invariant: plan_approval, creative drafts, ads.create_campaign and every other spend ask
+        // are answered only by an explicit operator click on that ask. Nothing here may answer them.
       }
-      const isAttachPage = toolName === 'page.attach_user_page' || /attach_user_page/i.test(ask.title);
-      if (!hasLiveCampaigns && isAttachPage) {
-        autoApprovedRef.current.add(ask.askId);
-        void respond(ev, { id: 'approve' });
-        continue;
-      }
-      // G1 invariant: plan_approval, creative drafts, ads.create_campaign and every other spend ask
-      // are answered only by an explicit operator click on that ask. Nothing here may answer them.
-    }
+    }, 250);
+    return () => window.clearTimeout(timer);
   }, [mode, hasLiveCampaigns, selected, threadAsks, respond, userRole, markAlreadyAnswered]);
 
   // Fast status sync while a 1-click launch is publishing so Bento Command Center opens immediately without reload
