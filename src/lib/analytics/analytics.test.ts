@@ -49,6 +49,16 @@ describe('HttpAnalyticsClient', () => {
     expect(summary.series).toHaveLength(2);
   });
 
+  it('preserves a baseUrl path prefix such as /api when building /v1/analytics/summary', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json(200, SUMMARY));
+    const client = new HttpAnalyticsClient({ baseUrl: 'https://portal.smallseedlabs.com/api', getToken: async () => 'id-token', fetchImpl });
+    await client.getSummary(range);
+
+    const [url] = fetchImpl.mock.calls[0];
+    const parsed = new URL(url);
+    expect(parsed.origin + parsed.pathname).toBe('https://portal.smallseedlabs.com/api/v1/analytics/summary');
+  });
+
   it('refreshes the token once after a 401 and retries', async () => {
     const fetchImpl = vi.fn().mockResolvedValueOnce(json(401, {})).mockResolvedValueOnce(json(200, SUMMARY));
     const getToken = vi.fn(async (force?: boolean) => (force ? 'fresh' : 'stale'));
