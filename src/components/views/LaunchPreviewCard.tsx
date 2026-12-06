@@ -42,6 +42,35 @@ interface LaunchPreviewCardProps {
   oneClick?: boolean;
 }
 
+/** Renders the destination URL and clickable CTA link for ad previews when an http(s) URL is present. */
+function DestinationCtaBar({ destination, ctaLabel, className = 'mt-3' }: { destination: string; ctaLabel: string; className?: string }) {
+  const href = safeHttpUrl(destination);
+  return (
+    <div className={`${className} flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2 text-[11px] text-slate-500`}>
+      {href ? (
+        <a href={href} target="_blank" rel="noreferrer" className="min-w-0 truncate text-[#2563EB] hover:underline">{destination}</a>
+      ) : (
+        <span className="min-w-0 truncate">{destination}</span>
+      )}
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`${ctaLabel} (${destination})`}
+          className="shrink-0 rounded bg-[#2563EB] px-2 py-0.5 font-semibold text-white hover:bg-[#1D4ED8]"
+        >
+          {ctaLabel}
+        </a>
+      ) : (
+        <span className="shrink-0 rounded bg-[#2563EB] px-2 py-0.5 font-semibold text-white">
+          {ctaLabel}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** Platform-specific copy the brain wrote for the other platforms in the plan (read-only here). */
 function variantsOf(draft: Record<string, unknown>): Array<{ platform: 'meta' | 'reddit'; headline: string; body: string }> {
   if (!Array.isArray(draft.variants)) return [];
@@ -552,16 +581,7 @@ export function LaunchPreviewCard({
               <p className="mt-3 text-body font-semibold text-[#0B0D12]">{headline}</p>
               <p className="mt-1 whitespace-pre-wrap text-caption text-slate-600">{body}</p>
               {destination && (
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2 text-[11px] text-slate-500">
-                  {safeHttpUrl(destination) ? (
-                    <a href={safeHttpUrl(destination)} target="_blank" rel="noreferrer" className="min-w-0 truncate text-[#2563EB] hover:underline">{destination}</a>
-                  ) : (
-                    <span className="min-w-0 truncate">{destination}</span>
-                  )}
-                  <span className="shrink-0 rounded bg-[#2563EB] px-2 py-0.5 font-semibold text-white">
-                    {ctaLabelOf(draft, uiProps)}
-                  </span>
-                </div>
+                <DestinationCtaBar destination={destination} ctaLabel={ctaLabelOf(draft, uiProps)} className="mt-3" />
               )}
             </>
           )}
@@ -572,6 +592,7 @@ export function LaunchPreviewCard({
               </div>
               <p className="mt-2 text-body font-semibold text-[#0B0D12]">{v.headline}</p>
               <p className="mt-1 whitespace-pre-wrap text-caption text-slate-600">{v.body}</p>
+              {destination && <DestinationCtaBar destination={destination} ctaLabel={ctaLabelOf(draft, uiProps)} className="mt-2" />}
             </div>
           ))}
         </div>

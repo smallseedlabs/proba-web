@@ -8,7 +8,7 @@ import { Card, CardBody, CardFooter, CardHeader } from '../ui/card';
 import { Callout } from '../ui/feedback';
 import { FieldError, FieldHint, Input, Label, NativeSelect, Textarea } from '../ui/field';
 import { formatCurrency } from '../../lib/utils/format';
-import { customerFacingText, formatMinimumField, formatMinimumSource, formatPlanEvidenceParts, planLaunchOf } from '../views/launch-card-model';
+import { customerFacingText, formatMinimumField, formatMinimumSource, formatPlanEvidenceParts, planLaunchOf, safeHttpUrl } from '../views/launch-card-model';
 import { RiskBadge } from './cards';
 import type { ComponentRendererProps } from './types';
 import {
@@ -103,6 +103,7 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
       .split(',')
       .map((s) => s.trim().replace(/^r\//, ''))
       .find(Boolean) ?? 'promoted';
+  const landingHref = safeHttpUrl(draft.landingPageUrl);
   const landingHost = (() => {
     try {
       return draft.landingPageUrl ? new URL(draft.landingPageUrl).hostname.replace(/^www\./, '') : '';
@@ -196,15 +197,35 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
             )}
             <div className="flex items-center justify-between gap-3 border-t bg-surface-sunken/50 px-3 py-2.5">
               <div className="min-w-0">
-                {landingHost && <p className="truncate text-[11px] uppercase text-muted-foreground">{landingHost}</p>}
+                {landingHost && (
+                  landingHref ? (
+                    <a href={landingHref} target="_blank" rel="noreferrer" className="block truncate text-[11px] uppercase text-primary hover:underline">
+                      {landingHost}
+                    </a>
+                  ) : (
+                    <p className="truncate text-[11px] uppercase text-muted-foreground">{landingHost}</p>
+                  )
+                )}
                 <p className="text-body font-semibold text-foreground break-words">{headline || 'Headline preview'}</p>
                 {draft.linkDescription && (
                   <p className="text-caption text-muted-foreground break-words">{draft.linkDescription}</p>
                 )}
               </div>
-              <span className="shrink-0 rounded-md border bg-surface px-3 py-1.5 text-caption font-semibold text-foreground shadow-2xs">
-                {ctaLabel}
-              </span>
+              {landingHref ? (
+                <a
+                  href={landingHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`${ctaLabel} (${landingHref})`}
+                  className="shrink-0 rounded-md border bg-surface px-3 py-1.5 text-caption font-semibold text-foreground shadow-2xs hover:bg-surface-sunken"
+                >
+                  {ctaLabel}
+                </a>
+              ) : (
+                <span className="shrink-0 rounded-md border bg-surface px-3 py-1.5 text-caption font-semibold text-foreground shadow-2xs">
+                  {ctaLabel}
+                </span>
+              )}
             </div>
             <div className="flex items-center justify-around border-t px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
               <span>Like</span>
@@ -244,10 +265,28 @@ export function CreativeDraftCard({ ui, onAction, disabled, fallbackText, resolv
                 ) : null}
                 <p className="whitespace-pre-line px-3 py-2 text-body text-muted-foreground">{body || 'Post text preview'}</p>
                 <div className="flex items-center justify-between gap-2 border-t bg-surface-sunken/40 px-3 py-2">
-                  <span className="truncate text-caption text-muted-foreground">{landingHost || 'reddit.com'}</span>
-                  <span className="shrink-0 rounded-full border bg-surface px-3 py-1 text-caption font-semibold text-foreground">
-                    {ctaLabel}
-                  </span>
+                  {landingHref ? (
+                    <a href={landingHref} target="_blank" rel="noreferrer" className="truncate text-caption text-primary hover:underline">
+                      {landingHost || landingHref}
+                    </a>
+                  ) : (
+                    <span className="truncate text-caption text-muted-foreground">{landingHost || 'reddit.com'}</span>
+                  )}
+                  {landingHref ? (
+                    <a
+                      href={landingHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`${ctaLabel} (${landingHref})`}
+                      className="shrink-0 rounded-full border bg-surface px-3 py-1 text-caption font-semibold text-foreground hover:bg-surface-sunken"
+                    >
+                      {ctaLabel}
+                    </a>
+                  ) : (
+                    <span className="shrink-0 rounded-full border bg-surface px-3 py-1 text-caption font-semibold text-foreground">
+                      {ctaLabel}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
